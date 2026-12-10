@@ -191,9 +191,22 @@ Writing is split the same way — the server never holds a signing key:
 | `POST /api/campaign/claim` | builds the **unsigned** claim for a payer snapshot `{ changeAddress, utxos }` |
 | `POST /api/campaign/submit` | submits the CBOR the browser wallet signed |
 
-`node ../off-chain/scripts/claim-via-api.mjs` exercises that loop end to end with a
-Mesh wallet in place of the browser. Wiring the claim button itself to it is the
-next increment; until then the button says so instead of pretending.
+The claim button uses that loop: it enables the connected wallet through Mesh,
+posts the wallet's `{ changeAddress, utxos }` as the payer, signs the returned CBOR
+in the wallet and submits it through the server.
+
+**Guest-list campaigns only, for now.** A pool/DRep claim needs a delegation
+certificate inside the transaction; the builder does not emit one yet, so those
+campaigns refuse to claim with a clear message instead of failing on chain.
+
+To create a campaign that *your* wallet can claim, pass your address:
+
+```bash
+node ../off-chain/scripts/create-campaign.mjs 20000000 2000000 3 addr_test1…
+```
+
+Its guest list then contains your payment key hash, and the printed claim URL
+works with the wallet you connected.
 
 ## Status
 
