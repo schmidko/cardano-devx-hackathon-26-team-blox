@@ -1,12 +1,15 @@
 'use client';
 
 /**
- * Minimal CIP-30 wallet integration — no SDK, no keys in the app.
+ * Wallet integration on Mesh's `BrowserWallet`: CIP-30 discovery, bech32
+ * addresses and signing. Keys never enter this module — the wallet signs.
  *
  * The wallet returns addresses hex-encoded; we keep them as-is for now and only
  * shorten them for display. Converting to bech32 happens with the MeshJS
  * integration when chain mode lands (see `notes/concept.md`).
  */
+
+import type { BrowserWallet } from '@meshsdk/core';
 
 export const WALLET_STORAGE_KEY = 'blox-wallet:v1';
 
@@ -50,17 +53,37 @@ export function detectWallets(): WalletInfo[] {
     }));
 }
 
-export async function connectWallet(key: string): Promise<WalletSession> {
-  const wallet = (window as CardanoWindow).cardano?.[key];
-  if (!wallet) throw new Error(`Wallet "${key}" is not available in this browser.`);
+/**
+ * Mesh `BrowserWallet` instances, kept for the session so signing does not have
+ * to re-enable the wallet on every action. Never persisted: it holds the wallet's
+ * live API connection.
+ */
+const enabled = new Map<string, BrowserWallet>();
 
-  const api = await wallet.enable();
-  const address = await api.getChangeAddress();
+/** Enable a CIP-30 wallet through Mesh and cache the instance for this page. */
+export async function enableWallet(key: string): Promise<BrowserWallet> {
+  const cached = enabled.get(key);
+  if (cached) return cached;
+
+  const { BrowserWallet } = await import('@meshsdk/core');
+  const wallet = await BrowserWallet.enable(key);
+  enabled.set(key, wallet);
+  return wallet;
+}
+
+export async function connectWallet(key: string): Promise<WalletSession> {
+  const injected = (window as CardanoWindow).cardano?.[key];
+  if (!injected) throw new Error(`Wallet "${key}" is not available in this browser.`);
+
+  // Mesh gives bech32 addresses (and later the signing API); keep the CIP-30
+  // entry only for the wallet's display name.
+  const wallet = await enableWallet(key);
+  const address = await wallet.getChangeAddress();
   if (!address) throw new Error('The wallet did not return an address.');
 
-  const networkId = api.getNetworkId ? await api.getNetworkId().catch(() => undefined) : undefined;
+  const networkId = await wallet.getNetworkId().catch(() => undefined);
 
-  return { key, name: wallet.name?.trim() || key, address, networkId };
+  return { key, name: injected.name?.trim() || key, address, networkId };
 }
 
 export function loadSession(): WalletSession | null {

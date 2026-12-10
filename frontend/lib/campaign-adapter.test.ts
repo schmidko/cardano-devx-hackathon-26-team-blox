@@ -60,23 +60,23 @@ describe('demo adapter', () => {
     const adapter = createDemoAdapter(storage);
     const created = await adapter.create(draft);
 
-    await adapter.claim(created.id, 'addr_test1alice');
+    await adapter.claim(created.id, { address: 'addr_test1alice' });
     const after = await adapter.get(created.id);
     expect(after?.claimCount).toBe(1);
 
-    await expect(adapter.claim(created.id, 'addr_test1alice')).rejects.toThrow(/already claimed/);
-    await expect(adapter.claim(created.id, 'addr_test1bob')).resolves.toHaveProperty('txId');
+    await expect(adapter.claim(created.id, { address: 'addr_test1alice' })).rejects.toThrow(/already claimed/);
+    await expect(adapter.claim(created.id, { address: 'addr_test1bob' })).resolves.toHaveProperty('txId');
   });
 
   it('refuses claims on an exhausted campaign', async () => {
     const adapter = createDemoAdapter(storage);
     const created = await adapter.create({ ...draft, maxClaims: 1 });
-    await adapter.claim(created.id, 'addr_test1alice');
-    await expect(adapter.claim(created.id, 'addr_test1bob')).rejects.toThrow(/no claims left/);
+    await adapter.claim(created.id, { address: 'addr_test1alice' });
+    await expect(adapter.claim(created.id, { address: 'addr_test1bob' })).rejects.toThrow(/no claims left/);
   });
 
   it('throws for unknown campaigns', async () => {
     const adapter = createDemoAdapter(storage);
-    await expect(adapter.claim('missing', 'addr_test1alice')).rejects.toThrow(/not found/);
+    await expect(adapter.claim('missing', { address: 'addr_test1alice' })).rejects.toThrow(/not found/);
   });
 });

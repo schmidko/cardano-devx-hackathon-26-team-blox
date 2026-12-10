@@ -6,7 +6,10 @@
  * on chain so you can open it in the UI or poke at `/api/campaign`. Run it while
  * `just -f devnet/Justfile dev` is up:
  *
- *   node scripts/create-campaign.mjs [lovelace] [perClaim] [maxClaims]
+ *   node scripts/create-campaign.mjs [lovelace] [perClaim] [maxClaims] [claimerAddress]
+ *
+ * Pass your own wallet address as `claimerAddress` to put *your* payment key on
+ * the guest list — then the claim button works in the browser for that wallet.
  */
 import { existsSync } from "node:fs";
 import { config as loadDotenv } from "dotenv";
@@ -30,6 +33,7 @@ if (indexerUrl === "") {
 const lovelace = BigInt(process.argv[2] ?? "20000000");
 const perClaim = BigInt(process.argv[3] ?? "2000000");
 const maxClaims = Number(process.argv[4] ?? "3");
+const claimerAddress = process.argv[5];
 
 const provider = new YaciProvider(indexerUrl, adminUrl);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -69,7 +73,9 @@ await waitForTx(provider, launch.built.txHash);
 const settings = new ProtocolSettings({ ...settingsInput, deployment: launch.deployment });
 
 const contract = new CampaignContract({ provider, network, wallet, settings: settings.ref });
-const claimerKey = resolvePaymentKeyHash(address);
+// The guest list is a set of payment key hashes: by default the script's own
+// wallet, so the campaign can be claimed end to end without a second wallet.
+const claimerKey = resolvePaymentKeyHash(claimerAddress ?? address);
 const now = Date.now();
 
 const create = await contract.createCampaign({

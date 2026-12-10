@@ -1,6 +1,8 @@
 import type { Campaign, CampaignDraft } from './domain';
 import { shorten } from './domain';
 import { loadRegistry } from './campaign-registry';
+import { enableWallet } from './wallet';
+import { resolvePaymentKeyHash } from '@meshsdk/core';
 
 /**
  * The one seam between the UI and the chain.
@@ -20,8 +22,11 @@ export interface CampaignAdapter {
   list(): Promise<Campaign[]>;
   get(id: string): Promise<Campaign | null>;
   create(draft: CampaignDraft): Promise<Campaign>;
-  /** Returns the transaction id that would confirm the claim. */
-  claim(id: string, address: string): Promise<{ txId: string }>;
+  /**
+   * Claim from the connected wallet. `walletKey` is the CIP-30 id the UI enabled;
+   * demo mode ignores it, chain mode needs it to sign.
+   */
+  claim(id: string, input: { address: string; walletKey?: string }): Promise<{ txId: string }>;
 }
 
 /** The slice of `Storage` the demo adapter needs — injectable for tests. */
@@ -130,7 +135,7 @@ export function createDemoAdapter(storage: StorageLike): CampaignAdapter {
       return campaign;
     },
 
-    async claim(id, address) {
+    async claim(id, { address }) {
       const campaigns = read();
       const campaign = campaigns.find((entry) => entry.id === id);
       if (!campaign) throw new Error(`Campaign ${id} not found.`);
@@ -269,8 +274,51 @@ export const chainAdapter: CampaignAdapter = {
     throw new Error(WRITE_NOT_WIRED);
   },
 
-  async claim() {
-    throw new Error(WRITE_NOT_WIRED);
+  async claim(id, { walletKey }) {
+    const campaign = await fetchCampaign(id);
+
+    if (campaign.condition.kind !== 'allowlist') {
+      // Pool/DRep claims need a delegation certificate in the transaction; the
+      // builder does not emit one yet, so refuse instead of failing on chain.
+      throw new Error('Claiming is currently wired for guest-list campaigns only.');
+    }
+    if (walletKey === undefined) {
+      throw new Error('Connect a wallet before claiming.');
+    }
+
+    const wallet = await enableWallet(walletKey);
+    const [utxos, changeAddress] = await Promise.all([wallet.getUtxos(), wallet.getChangeAddress()]);
+    // The guest list is a set of payment key hashes: the claimant is the wallet.
+    const claimer = resolvePaymentKeyHash(changeAddress);
+
+    const buildResponse = await fetch('/api/campaign/claim', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        address: id,
+        action: { kind: 'claim', claimer, proof: [], index: 0 },
+        payer: { changeAddress, utxos },
+        payoutAddress: changeAddress,
+      }),
+    });
+    const built = (await buildResponse.json()) as { tx?: string; error?: string };
+    if (!buildResponse.ok || built.tx === undefined) {
+      throw new Error(built.error ?? 'The claim transaction could not be built.');
+    }
+
+    const signed = await wallet.signTx(built.tx, true);
+
+    const submitResponse = await fetch('/api/campaign/submit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ tx: signed }),
+    });
+    const submitted = (await submitResponse.json()) as { txHash?: string; error?: string };
+    if (!submitResponse.ok || submitted.txHash === undefined) {
+      throw new Error(submitted.error ?? 'The claim transaction was rejected.');
+    }
+
+    return { txId: submitted.txHash };
   },
 };
 

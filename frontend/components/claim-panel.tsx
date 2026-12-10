@@ -68,7 +68,10 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
     setError(null);
     setNotice(null);
     try {
-      const { txId } = await getAdapter().claim(campaign.id, session.address);
+      const { txId } = await getAdapter().claim(campaign.id, {
+        address: session.address,
+        walletKey: session.key,
+      });
       setNotice(`Claim confirmed (${txId}).`);
       onChanged();
     } catch (cause) {
