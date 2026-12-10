@@ -15,6 +15,7 @@ import {
   type Campaign,
   type CampaignStatus,
 } from '@/lib/domain';
+import { resolvePaymentKeyHash } from '@meshsdk/core';
 import { useWallet } from './wallet-context';
 
 const { Text, Title } = Typography;
@@ -61,6 +62,35 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
     [campaign.claimedBy, session],
   );
   const state = claimState(campaign, { now, connected: Boolean(session), alreadyClaimed });
+
+  const isCreator = useMemo(() => {
+    if (!session) return false;
+    try {
+      return resolvePaymentKeyHash(session.address) === campaign.creator;
+    } catch {
+      return false;
+    }
+  }, [campaign.creator, session]);
+
+  const creatorAction = async (kind: 'close' | 'withdraw') => {
+    if (!session) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const adapter = getAdapter();
+      const { txId } =
+        kind === 'close'
+          ? await adapter.close(campaign.id, { walletKey: session.key })
+          : await adapter.withdraw(campaign.id, { walletKey: session.key });
+      setNotice(`${kind === 'close' ? 'Campaign closed' : 'Remainder withdrawn'} (${txId}).`);
+      onChanged();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const claim = async () => {
     if (!session) return;
@@ -138,6 +168,26 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
         >
           {state === 'connect' && wallets.length !== 1 ? 'Connect wallet to claim' : BUTTON_LABEL[state]}
         </Button>
+
+        {isCreator && (
+          <Space direction="vertical" size={8} style={{ width: '100%' }}>
+            <Text type="secondary">Creator actions</Text>
+            <Space>
+              <Button
+                onClick={() => void creatorAction('close')}
+                disabled={campaign.closed || busy}
+              >
+                {campaign.closed ? 'Already closed' : 'Close campaign'}
+              </Button>
+              <Button
+                onClick={() => void creatorAction('withdraw')}
+                disabled={(!campaign.closed && status !== 'ended') || busy}
+              >
+                Withdraw remaining
+              </Button>
+            </Space>
+          </Space>
+        )}
 
         {session && (
           <Text type="secondary" style={{ fontSize: 12 }}>

@@ -146,9 +146,12 @@ export async function readCampaign(address: string): Promise<ChainCampaign | nul
 
 export interface ClaimBuildInput {
   address: string;
-  action: { kind: 'claim'; claimer: string; proof: string[]; index: number } | { kind: 'close' } | { kind: 'withdraw' };
-  /** The browser wallet's change address and UTxOs — the payer of the claim. */
-  payer: { changeAddress: string; utxos: unknown[] };
+  action:
+    | { kind: 'claim'; claimer: string; proof: string[]; index: number }
+    | { kind: 'close' }
+    | { kind: 'withdraw' };
+  /** The browser wallet's change address; the server reads fresh UTxOs for it. */
+  payer: { changeAddress: string; utxos?: unknown[] };
   /** Where the reward goes; must be the wallet's own address for a claim. */
   payoutAddress: string;
   /** Delegation proof for pool/DRep campaigns (see the builder's type). */
@@ -181,10 +184,14 @@ export async function buildClaimTx(input: ClaimBuildInput): Promise<{ tx: string
     fetcher,
   );
 
+  // A wallet's UTxO cache goes stale as soon as another client submits, so the
+  // server reads them fresh unless the caller supplied a snapshot.
+  const utxos = input.payer.utxos ?? (await fetcher.fetchAddressUTxOs(input.payer.changeAddress));
+
   const contract = new CampaignContract({
     provider: fetcher,
     network,
-    wallet: { changeAddress: input.payer.changeAddress, utxos: input.payer.utxos as never },
+    wallet: { changeAddress: input.payer.changeAddress, utxos: utxos as never },
     settings: settingsRefFor(deployment, env.env.networkId),
   });
 
@@ -213,7 +220,7 @@ export interface CreateCampaignInput {
     | { kind: 'drep'; drepId: string }
     | { kind: 'allowlist'; root?: string };
   /** Who pays and gets the change; also the campaign's creator. */
-  payer: { changeAddress: string; utxos: unknown[] };
+  payer: { changeAddress: string; utxos?: unknown[] };
   vaultReserve?: bigint;
 }
 
@@ -263,12 +270,14 @@ export async function createCampaignTx(input: CreateCampaignInput): Promise<Crea
       ? (input.condition.root?.trim() || merkleRoot([paymentKey]))
       : '';
 
+  const utxos = input.payer.utxos ?? (await fetcher.fetchAddressUTxOs(input.payer.changeAddress));
+
   const contract = new CampaignContract({
     provider: fetcher,
     network,
     wallet: {
       changeAddress: input.payer.changeAddress,
-      utxos: input.payer.utxos as never,
+      utxos: utxos as never,
     },
     settings: settingsRefFor(deployment, env.env.networkId),
   });

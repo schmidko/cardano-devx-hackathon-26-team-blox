@@ -25,8 +25,7 @@ export async function POST(request: Request) {
       !body.startsAt ||
       !body.endsAt ||
       !body.condition ||
-      !body.payer?.changeAddress ||
-      !body.payer.utxos
+      !body.payer?.changeAddress
     ) {
       return NextResponse.json(
         { error: 'perClaim, maxClaims, startsAt, endsAt, condition and payer are required' },

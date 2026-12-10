@@ -20,7 +20,7 @@ export async function POST(request: Request) {
       signers?: string[];
     };
 
-    if (!body.address || !body.action || !body.payer?.changeAddress || !body.payer.utxos) {
+    if (!body.address || !body.action || !body.payer?.changeAddress) {
       return NextResponse.json(
         { error: 'address, action and payer {changeAddress, utxos} are required' },
         { status: 400 },

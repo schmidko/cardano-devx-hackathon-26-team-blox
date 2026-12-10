@@ -293,10 +293,44 @@ export class CampaignContract {
       throw new Error("The given UTxO is not a campaign vault (missing NFT or lovelace).");
     }
 
+    // Each action changes the vault differently: a claim pays one reward and
+    // records the claimer, a close only flips the flag, a withdrawal empties the
+    // reward and leaves the identity NFT plus the lovelace reserve.
+    const rewardQuantity = BigInt(lovelace.quantity);
+    const reserve = input.vaultReserve ?? 2_000_000n;
+
     const continuation: CampaignDatum =
       input.action.kind === "claim"
         ? { ...input.datum, claimed: [...input.datum.claimed, input.action.claimer] }
-        : input.datum;
+        : input.action.kind === "close"
+          ? { ...input.datum, closed: true }
+          : input.datum;
+
+    const continuationValue: Record<string, bigint> =
+      input.action.kind === "claim"
+        ? { lovelace: rewardQuantity - input.datum.perClaim, [nft.unit]: BigInt(nft.quantity) }
+        : input.action.kind === "close"
+          ? { lovelace: rewardQuantity, [nft.unit]: BigInt(nft.quantity) }
+          : { lovelace: reserve, [nft.unit]: BigInt(nft.quantity) };
+
+    const payouts =
+      input.action.kind === "claim"
+        ? [
+            output({
+              address: input.payoutAddress,
+              value: { lovelace: input.datum.perClaim },
+              label: "payout",
+            }),
+          ]
+        : input.action.kind === "withdraw"
+          ? [
+              output({
+                address: input.payoutAddress,
+                value: { lovelace: rewardQuantity - reserve },
+                label: "creator",
+              }),
+            ]
+          : [];
 
     // The validator reads `txInfoSignatories` for the payout rule (and for the
     // creator actions), and "now" from the lower validity bound — both have to be
@@ -322,18 +356,11 @@ export class CampaignContract {
         }),
         output({
           address: input.utxo.output.address,
-          value: {
-            lovelace: BigInt(lovelace.quantity) - input.datum.perClaim,
-            [nft.unit]: BigInt(nft.quantity),
-          },
+          value: continuationValue,
           datum: { type: "inline", data: campaignDatumData(continuation) },
           label: "campaignContinuation",
         }),
-        output({
-          address: input.payoutAddress,
-          value: { lovelace: input.datum.perClaim },
-          label: "payout",
-        }),
+        ...payouts,
         referenceInput({ utxo: settingsUtxo, label: "settings" }),
         ...this.delegationIntents(input.delegation),
         ...signers.map((keyHash) => guard.pubKey({ keyHash, label: "signer" })),

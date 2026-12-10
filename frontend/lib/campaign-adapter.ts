@@ -28,6 +28,10 @@ export interface CampaignAdapter {
    * demo mode ignores it, chain mode needs it to sign.
    */
   claim(id: string, input: { address: string; walletKey?: string }): Promise<{ txId: string }>;
+  /** Creator: stop the campaign early. */
+  close(id: string, options?: { walletKey?: string }): Promise<{ txId: string }>;
+  /** Creator: take back the remaining reward (only after close or end). */
+  withdraw(id: string, options?: { walletKey?: string }): Promise<{ txId: string }>;
 }
 
 /** The slice of `Storage` the demo adapter needs — injectable for tests. */
@@ -134,6 +138,25 @@ export function createDemoAdapter(storage: StorageLike): CampaignAdapter {
       };
       write([...read(), campaign]);
       return campaign;
+    },
+
+    async close(id) {
+      const campaigns = read();
+      const campaign = campaigns.find((entry) => entry.id === id);
+      if (!campaign) throw new Error(`Campaign ${id} not found.`);
+      write(campaigns.map((entry) => (entry.id === id ? { ...entry, closed: true } : entry)));
+      return { txId: `demo_close_${Math.random().toString(16).slice(2, 10)}` };
+    },
+
+    async withdraw(id) {
+      const campaigns = read();
+      const campaign = campaigns.find((entry) => entry.id === id);
+      if (!campaign) throw new Error(`Campaign ${id} not found.`);
+      if (!campaign.closed && Date.now() < Date.parse(campaign.endsAt)) {
+        throw new Error('Withdrawing is only allowed after the campaign ended or was closed.');
+      }
+      write(campaigns.filter((entry) => entry.id !== id));
+      return { txId: `demo_withdraw_${Math.random().toString(16).slice(2, 10)}` };
     },
 
     async claim(id, { address }) {
@@ -281,7 +304,7 @@ export const chainAdapter: CampaignAdapter = {
     }
 
     const wallet = await enableWallet(walletKey);
-    const [utxos, changeAddress] = await Promise.all([wallet.getUtxos(), wallet.getChangeAddress()]);
+    const changeAddress = await wallet.getChangeAddress();
 
     const response = await fetch('/api/campaign/create', {
       method: 'POST',
@@ -299,7 +322,7 @@ export const chainAdapter: CampaignAdapter = {
               : draft.condition.kind === 'allowlist'
                 ? { kind: 'allowlist', root: draft.condition.root }
                 : { kind: 'allowlist' },
-        payer: { changeAddress, utxos },
+        payer: { changeAddress },
       }),
     });
     const created = (await response.json()) as {
@@ -388,7 +411,9 @@ export const chainAdapter: CampaignAdapter = {
       body: JSON.stringify({
         address: id,
         action: { kind: 'claim', claimer, proof: [], index: 0 },
-        payer: { changeAddress, utxos },
+        // UTxOs are read by the server: a wallet's cache goes stale as soon as
+        // another transaction is submitted from elsewhere.
+        payer: { changeAddress },
         payoutAddress: changeAddress,
         delegation,
         signers: delegation === undefined ? [paymentKey] : [paymentKey, claimer],
@@ -413,7 +438,61 @@ export const chainAdapter: CampaignAdapter = {
 
     return { txId: submitted.txHash };
   },
+
+  async close(id, options) {
+    return creatorAction('/api/campaign/claim', id, 'close', options?.walletKey);
+  },
+
+  async withdraw(id, options) {
+    return creatorAction('/api/campaign/claim', id, 'withdraw', options?.walletKey);
+  },
 };
+
+/**
+ * Creator actions share one path: the server builds with the wallet as payer,
+ * the wallet signs, the server submits. `close`/`withdraw` pay nothing to the
+ * caller except `withdraw`, which returns the remainder to the creator.
+ */
+async function creatorAction(
+  endpoint: string,
+  campaignAddress: string,
+  kind: 'close' | 'withdraw',
+  walletKey: string | undefined,
+): Promise<{ txId: string }> {
+  if (walletKey === undefined) throw new Error('Connect the creator wallet first.');
+
+  const wallet = await enableWallet(walletKey);
+  const changeAddress = await wallet.getChangeAddress();
+
+  const buildResponse = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      address: campaignAddress,
+      action: { kind },
+      payer: { changeAddress },
+      payoutAddress: changeAddress,
+      signers: [resolvePaymentKeyHash(changeAddress)],
+    }),
+  });
+  const built = (await buildResponse.json()) as { tx?: string; error?: string };
+  if (!buildResponse.ok || built.tx === undefined) {
+    throw new Error(built.error ?? 'The transaction could not be built.');
+  }
+
+  const signed = await wallet.signTx(built.tx, true);
+  const submitResponse = await fetch('/api/campaign/submit', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ tx: signed }),
+  });
+  const submitted = (await submitResponse.json()) as { txHash?: string; error?: string };
+  if (!submitResponse.ok || submitted.txHash === undefined) {
+    throw new Error(submitted.error ?? 'The transaction was rejected.');
+  }
+
+  return { txId: submitted.txHash };
+}
 
 /** Demo unless the deployment explicitly asks for chain mode. */
 export function adapterMode(): 'demo' | 'chain' {
