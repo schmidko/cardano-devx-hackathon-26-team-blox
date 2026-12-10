@@ -16,6 +16,7 @@ export async function POST(request: Request) {
       startsAt?: string;
       endsAt?: string;
       condition?: { kind: string; poolId?: string; drepId?: string; root?: string };
+      reward?: { kind: string; policy?: string; name?: string };
       payer?: { changeAddress?: string; utxos?: unknown[] };
     };
 
@@ -40,7 +41,13 @@ export async function POST(request: Request) {
           ? { kind: 'drep' as const, drepId: body.condition.drepId }
           : { kind: 'allowlist' as const, root: body.condition.root };
 
+    const reward =
+      body.reward?.kind === 'token' && body.reward.policy && body.reward.name
+        ? { kind: 'token' as const, policy: body.reward.policy, name: body.reward.name }
+        : { kind: 'lovelace' as const };
+
     const created = await createCampaignTx({
+      reward,
       perClaim: body.perClaim,
       maxClaims: Number(body.maxClaims),
       startsAt: body.startsAt,

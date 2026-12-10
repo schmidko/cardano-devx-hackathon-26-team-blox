@@ -222,6 +222,8 @@ export async function buildClaimTx(input: ClaimBuildInput): Promise<{ tx: string
 }
 
 export interface CreateCampaignInput {
+  /** What one claim pays: lovelace or exactly one native token. */
+  reward: { kind: 'lovelace' } | { kind: 'token'; policy: string; name: string };
   perClaim: string;
   maxClaims: number;
   startsAt: string;
@@ -270,6 +272,11 @@ export async function createCampaignTx(input: CreateCampaignInput): Promise<Crea
   const reserve = input.vaultReserve ?? VAULT_RESERVE;
   const perClaim = BigInt(input.perClaim);
 
+  const reward =
+    input.reward.kind === 'lovelace'
+      ? { kind: 'lovelace' as const }
+      : { kind: 'token' as const, policy: input.reward.policy, name: input.reward.name };
+
   const condition =
     input.condition.kind === 'pool'
       ? { kind: 'pool' as const, poolId: input.condition.poolId }
@@ -296,7 +303,7 @@ export async function createCampaignTx(input: CreateCampaignInput): Promise<Crea
 
   const datum = {
     creator: { kind: 'key' as const, hash: paymentKey },
-    reward: { kind: 'lovelace' as const },
+    reward,
     perClaim,
     maxClaims: input.maxClaims,
     claimed: [],
@@ -307,8 +314,13 @@ export async function createCampaignTx(input: CreateCampaignInput): Promise<Crea
     root,
   };
 
-  const lovelace = perClaim * BigInt(input.maxClaims) + reserve;
-  const created = await contract.createCampaign({ datum, lovelace, vaultReserve: reserve });
+  // A lovelace campaign funds its own claims; a token campaign funds them with
+  // the token and only needs lovelace for the NFT's min-UTxO plus the reserve.
+  const total = perClaim * BigInt(input.maxClaims);
+  const lovelace = reward.kind === 'lovelace' ? total + reserve : reserve;
+  const assets =
+    reward.kind === 'token' ? { [`${reward.policy}${reward.name}`]: total } : undefined;
+  const created = await contract.createCampaign({ datum, lovelace, assets, vaultReserve: reserve });
 
   return {
     tx: created.built.tx,

@@ -115,6 +115,9 @@ export function CampaignForm() {
           amount: toRawUnits(values.amount, decimals),
           symbol: values.unit === 'lovelace' ? 'ADA' : rewardToken!.symbol,
           decimals,
+          // Chain creates need the unit; demo mode ignores these.
+          policyId: values.unit === 'asset' ? (rewardToken?.policyId ?? undefined) : undefined,
+          assetName: values.unit === 'asset' ? (rewardToken?.assetName ?? undefined) : undefined,
         },
         maxClaims: values.maxClaims,
         startsAt: values.window[0].toISOString(),

@@ -23,6 +23,9 @@ export interface Reward {
   amount: string;
   symbol: string;
   decimals?: number;
+  /** Set for `asset` rewards so a chain create can name the unit. */
+  policyId?: string;
+  assetName?: string;
 }
 
 export type Network = 'demo' | 'preprod' | 'mainnet';

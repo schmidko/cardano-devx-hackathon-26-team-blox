@@ -296,9 +296,6 @@ export const chainAdapter: CampaignAdapter = {
 
   async create(draft, options) {
     const walletKey = options?.walletKey;
-    if (draft.reward.unit !== 'lovelace') {
-      throw new Error('Creating token-reward campaigns from the UI is not wired yet.');
-    }
     if (walletKey === undefined) {
       throw new Error('Connect a wallet before creating a campaign.');
     }
@@ -310,6 +307,11 @@ export const chainAdapter: CampaignAdapter = {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
+        // A token reward needs its unit; the token list carries policy + name.
+        reward:
+          draft.reward.unit === 'asset' && draft.reward.policyId !== undefined
+            ? { kind: 'token', policy: draft.reward.policyId, name: draft.reward.assetName ?? '' }
+            : { kind: 'lovelace' },
         perClaim: draft.reward.amount,
         maxClaims: draft.maxClaims,
         startsAt: draft.startsAt,

@@ -100,6 +100,11 @@ export interface CreateCampaignInput {
   datum: CampaignDatum;
   /** Lovelace locked into the vault, including the NFT's min-UTxO. */
   lovelace: bigint;
+  /**
+   * Optional native-token deposit for a token-reward campaign, e.g.
+   * `{ [unit]: perClaim * maxClaims }`. The campaign NFT is added by the builder.
+   */
+  assets?: Record<string, bigint>;
   /** Seed UTxO for the one-shot policy; defaults to the wallet's first UTxO. */
   seed?: UTxO;
   vaultReserve?: bigint;
@@ -263,7 +268,7 @@ export class CampaignContract {
         }),
         output({
           address: scripts.address,
-          value: { lovelace: input.lovelace, [scripts.unit]: 1n },
+          value: { ...(input.assets ?? {}), lovelace: input.lovelace, [scripts.unit]: 1n },
           datum: { type: "inline", data: campaignDatumData(input.datum) },
           label: "campaign",
         }),
@@ -287,18 +292,28 @@ export class CampaignContract {
       );
     }
 
-    const nft = input.utxo.output.amount.find((asset) => asset.unit !== "lovelace");
-    const lovelace = input.utxo.output.amount.find((asset) => asset.unit === "lovelace");
-    if (nft === undefined || lovelace === undefined) {
+    const amounts = new Map(
+      input.utxo.output.amount.map((asset) => [asset.unit, BigInt(asset.quantity)] as const),
+    );
+    // The identity NFT is the only token under the campaign's own policy.
+    const nftUnit = [...amounts.keys()].find(
+      (unit) => unit !== "lovelace" && unit.startsWith(input.policyId),
+    );
+    const lovelace = amounts.get("lovelace");
+    if (nftUnit === undefined || lovelace === undefined) {
       throw new Error("The given UTxO is not a campaign vault (missing NFT or lovelace).");
     }
 
-    // Each action changes the vault differently: a claim pays one reward and
-    // records the claimer, a close only flips the flag, a withdrawal empties the
-    // reward and leaves the identity NFT plus the lovelace reserve.
-    const rewardQuantity = BigInt(lovelace.quantity);
+    const rewardUnit =
+      input.datum.reward.kind === "lovelace"
+        ? "lovelace"
+        : `${input.datum.reward.policy}${input.datum.reward.name}`;
+    const rewardBalance = amounts.get(rewardUnit) ?? 0n;
     const reserve = input.vaultReserve ?? 2_000_000n;
 
+    // Each action changes the vault differently: a claim pays one reward and
+    // records the claimer, a close only flips the flag, a withdrawal empties the
+    // reward and leaves the identity NFT (plus the lovelace reserve).
     const continuation: CampaignDatum =
       input.action.kind === "claim"
         ? { ...input.datum, claimed: [...input.datum.claimed, input.action.claimer] }
@@ -306,31 +321,44 @@ export class CampaignContract {
           ? { ...input.datum, closed: true }
           : input.datum;
 
-    const continuationValue: Record<string, bigint> =
-      input.action.kind === "claim"
-        ? { lovelace: rewardQuantity - input.datum.perClaim, [nft.unit]: BigInt(nft.quantity) }
-        : input.action.kind === "close"
-          ? { lovelace: rewardQuantity, [nft.unit]: BigInt(nft.quantity) }
-          : { lovelace: reserve, [nft.unit]: BigInt(nft.quantity) };
+    const continuationValue: Record<string, bigint> = { ...Object.fromEntries(amounts) };
+    const payouts: ReturnType<typeof output>[] = [];
 
-    const payouts =
-      input.action.kind === "claim"
-        ? [
-            output({
-              address: input.payoutAddress,
-              value: { lovelace: input.datum.perClaim },
-              label: "payout",
-            }),
-          ]
-        : input.action.kind === "withdraw"
-          ? [
-              output({
-                address: input.payoutAddress,
-                value: { lovelace: rewardQuantity - reserve },
-                label: "creator",
-              }),
-            ]
-          : [];
+    if (input.action.kind === "claim") {
+      continuationValue[rewardUnit] = rewardBalance - input.datum.perClaim;
+      payouts.push(
+        output({
+          address: input.payoutAddress,
+          value: { [rewardUnit]: input.datum.perClaim },
+          label: "payout",
+        }),
+      );
+    } else if (input.action.kind === "withdraw") {
+      if (input.datum.reward.kind === "lovelace") {
+        continuationValue.lovelace = reserve;
+        payouts.push(
+          output({
+            address: input.payoutAddress,
+            value: { lovelace: rewardBalance - reserve },
+            label: "creator",
+          }),
+        );
+      } else {
+        // Keep every lovelace; the whole token balance goes to the creator.
+        delete continuationValue[rewardUnit];
+        payouts.push(
+          output({
+            address: input.payoutAddress,
+            value: { [rewardUnit]: rewardBalance },
+            label: "creator",
+          }),
+        );
+      }
+    }
+
+    for (const [unit, quantity] of Object.entries(continuationValue)) {
+      if (quantity <= 0n) delete continuationValue[unit];
+    }
 
     // The validator reads `txInfoSignatories` for the payout rule (and for the
     // creator actions), and "now" from the lower validity bound — both have to be
