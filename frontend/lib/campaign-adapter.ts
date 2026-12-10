@@ -2,7 +2,7 @@ import type { Campaign, CampaignDraft } from './domain';
 import { shorten } from './domain';
 import { loadRegistry } from './campaign-registry';
 import { enableWallet } from './wallet';
-import { resolvePaymentKeyHash } from '@meshsdk/core';
+import { resolvePaymentKeyHash, resolveStakeKeyHash } from '@meshsdk/core';
 
 /**
  * The one seam between the UI and the chain.
@@ -276,20 +276,28 @@ export const chainAdapter: CampaignAdapter = {
 
   async claim(id, { walletKey }) {
     const campaign = await fetchCampaign(id);
-
-    if (campaign.condition.kind !== 'allowlist') {
-      // Pool/DRep claims need a delegation certificate in the transaction; the
-      // builder does not emit one yet, so refuse instead of failing on chain.
-      throw new Error('Claiming is currently wired for guest-list campaigns only.');
-    }
-    if (walletKey === undefined) {
-      throw new Error('Connect a wallet before claiming.');
-    }
+    if (walletKey === undefined) throw new Error('Connect a wallet before claiming.');
 
     const wallet = await enableWallet(walletKey);
     const [utxos, changeAddress] = await Promise.all([wallet.getUtxos(), wallet.getChangeAddress()]);
-    // The guest list is a set of payment key hashes: the claimant is the wallet.
-    const claimer = resolvePaymentKeyHash(changeAddress);
+    const paymentKey = resolvePaymentKeyHash(changeAddress);
+
+    // Who proves what: a guest list is keyed by payment key hashes; delegation
+    // campaigns are keyed by the stake key, proven by a certificate in the tx.
+    let claimer = paymentKey;
+    let delegation: { stakeCredential: string; poolId?: string; drep?: string; register?: boolean } | undefined;
+    const condition = campaign.condition;
+
+    if (condition.kind === 'pool' || condition.kind === 'drep') {
+      const stakeKey = resolveStakeKeyHash((await wallet.getRewardAddresses())[0]);
+      claimer = stakeKey;
+      delegation =
+        condition.kind === 'pool'
+          ? { stakeCredential: stakeKey, poolId: condition.poolId }
+          : { stakeCredential: stakeKey, drep: condition.drepId };
+    } else if (condition.kind !== 'allowlist') {
+      throw new Error('Holding a token is checked at claim time, but the claim builder does not support it yet.');
+    }
 
     const buildResponse = await fetch('/api/campaign/claim', {
       method: 'POST',
@@ -299,6 +307,8 @@ export const chainAdapter: CampaignAdapter = {
         action: { kind: 'claim', claimer, proof: [], index: 0 },
         payer: { changeAddress, utxos },
         payoutAddress: changeAddress,
+        delegation,
+        signers: delegation === undefined ? [paymentKey] : [paymentKey, claimer],
       }),
     });
     const built = (await buildResponse.json()) as { tx?: string; error?: string };

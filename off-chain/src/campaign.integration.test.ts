@@ -6,7 +6,7 @@ for (const path of ["../.env", ".env.local", ".env"]) {
   if (existsSync(path)) loadDotenv({ path, override: false });
 }
 
-import { MeshWallet, resolvePaymentKeyHash, YaciProvider } from "@meshsdk/core";
+import { MeshWallet, resolvePaymentKeyHash, resolveStakeKeyHash, YaciProvider } from "@meshsdk/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   merkleProof,
@@ -202,6 +202,66 @@ describe("campaign integration environment", () => {
     );
     const lovelace = after[0].output.amount.find((asset) => asset.unit === "lovelace");
     expect(BigInt(lovelace!.quantity)).toBe(18_000_000n);
+  }, 300_000);
+
+  it("claims a pool campaign by delegating inside the transaction", async () => {
+    // A second campaign whose condition is a delegation certificate, not a list.
+    // Delegation must target a *registered* pool, so take the devnet's block
+    // producer — `slot_leader` is its pool key hash.
+    const latest = (await provider.get("blocks/latest")) as { slot_leader?: string };
+    const poolId = latest.slot_leader ?? "";
+    expect(poolId).toMatch(/^[0-9a-f]{56}$/);
+    const rewardAddresses = await wallet.getRewardAddresses();
+    const stakeKeyHash = resolveStakeKeyHash(rewardAddresses[0]);
+
+    const now = Date.now();
+    const poolDatum: CampaignDatum = {
+      ...datum,
+      condition: { kind: "pool", poolId },
+      root: "",
+      claimed: [],
+    };
+
+    const createPool = await contract.createCampaign({
+      datum: poolDatum,
+      lovelace: 20_000_000n,
+      vaultReserve: reserve,
+    });
+    await createPool.built.sign();
+    await createPool.built.submit();
+    await waitForTx(provider, createPool.built.txHash);
+
+    const vaultUtxos = await poll(
+      () => provider.fetchAddressUTxOs(createPool.scripts.address),
+      (list) => list.length >= 1,
+      60,
+      1000,
+    );
+
+    const claim = await contract.claimCampaign({
+      utxo: vaultUtxos[0],
+      datum: poolDatum,
+      policyId: createPool.scripts.policyId,
+      action: { kind: "claim", claimer: stakeKeyHash, proof: [], index: 0 },
+      payoutAddress: address,
+      vaultReserve: reserve,
+      delegation: { stakeCredential: stakeKeyHash, poolId, register: true },
+      // The certificate needs the stake key; the payout needs the payment key.
+      signers: [resolvePaymentKeyHash(address), stakeKeyHash],
+    });
+    await claim.sign();
+    await claim.submit();
+    await waitForTx(provider, claim.txHash);
+
+    const after = await poll(
+      () => provider.fetchAddressUTxOs(createPool.scripts.address),
+      (list) => list.length >= 1,
+      60,
+      1000,
+    );
+    const lovelace = after[0].output.amount.find((asset) => asset.unit === "lovelace");
+    expect(BigInt(lovelace!.quantity)).toBe(18_000_000n);
+    void now;
   }, 300_000);
 
   it("closes the campaign without paying anything out", async () => {

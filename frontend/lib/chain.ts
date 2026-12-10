@@ -142,6 +142,10 @@ export interface ClaimBuildInput {
   payer: { changeAddress: string; utxos: unknown[] };
   /** Where the reward goes; must be the wallet's own address for a claim. */
   payoutAddress: string;
+  /** Delegation proof for pool/DRep campaigns (see the builder's type). */
+  delegation?: { stakeCredential: string; poolId?: string; drep?: string; register?: boolean };
+  /** Key hashes that must sign (payment key, plus stake key for delegation). */
+  signers?: string[];
   vaultReserve?: bigint;
 }
 
@@ -181,6 +185,8 @@ export async function buildClaimTx(input: ClaimBuildInput): Promise<{ tx: string
     policyId: campaign.unit.slice(0, 56),
     action: input.action,
     payoutAddress: input.payoutAddress,
+    delegation: input.delegation,
+    signers: input.signers,
     vaultReserve: input.vaultReserve,
   });
 

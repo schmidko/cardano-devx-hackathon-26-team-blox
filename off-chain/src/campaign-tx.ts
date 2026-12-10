@@ -12,6 +12,7 @@
 import {
   applyParamsToScript,
   BuiltTx,
+  certificate,
   guard,
   IFetcher,
   ISubmitter,
@@ -112,6 +113,27 @@ export interface ClaimCampaignInput {
   /** The campaign's NFT policy id — part of the validator parameters. */
   policyId: Hex;
   action: CampaignAction;
+  /**
+   * The proof for pool/DRep campaigns: a delegation certificate inside the claim
+   * transaction. The validator cannot read the ledger's delegation, so the proof
+   * has to be in the transaction — and the pool gets the delegation either way.
+   */
+  delegation?: {
+    /** The claimer's stake key hash (28 bytes, hex). */
+    stakeCredential: string;
+    /** Delegate to this pool id (28 bytes, hex) — required for pool campaigns. */
+    poolId?: string;
+    /** Or delegate the vote to this DRep — required for DRep campaigns. */
+    drep?: string;
+    /** Register the stake credential in the same certificate (fresh wallets). */
+    register?: boolean;
+  };
+  /**
+   * Key hashes the transaction must be signed by. Defaults to the claim action's
+   * claimer; for a delegation campaign that key is the *stake* key, while the
+   * payout goes to the payer's *payment* key — pass both.
+   */
+  signers?: string[];
   /** Where the reward is paid. Must be controlled by a signer. */
   payoutAddress: string;
   vaultReserve?: bigint;
@@ -272,12 +294,13 @@ export class CampaignContract {
     // The validator reads `txInfoSignatories` for the payout rule (and for the
     // creator actions), and "now" from the lower validity bound — both have to be
     // stated explicitly, the evaluator cannot infer them from the payer.
-    const signer =
-      input.action.kind === "claim"
-        ? input.action.claimer
+    const signers =
+      input.signers ??
+      (input.action.kind === "claim"
+        ? [input.action.claimer]
         : input.datum.creator.kind === "key"
-          ? input.datum.creator.hash
-          : undefined;
+          ? [input.datum.creator.hash]
+          : []);
 
     return this.builder.build(
       [
@@ -305,7 +328,8 @@ export class CampaignContract {
           label: "payout",
         }),
         referenceInput({ utxo: settingsUtxo, label: "settings" }),
-        ...(signer === undefined ? [] : [guard.pubKey({ keyHash: signer, label: "signer" })]),
+        ...this.delegationIntents(input.delegation),
+        ...signers.map((keyHash) => guard.pubKey({ keyHash, label: "signer" })),
         validity({ from: Date.now() - 30_000 }),
       ],
       { payer: this.wallet },
@@ -429,6 +453,35 @@ export class CampaignContract {
       { payer: this.wallet },
     );
   };
+
+  /**
+   * The delegation certificate the claim proves its eligibility with. `stake` is
+   * the claimer's stake key hash; Mesh turns it into the certificate the ledger
+   * carries, which is exactly what the validator matches.
+   */
+  private delegationIntents(delegation: ClaimCampaignInput['delegation']) {
+    if (delegation === undefined) return [];
+    const stake = { type: "KEY" as const, value: delegation.stakeCredential };
+
+    if (delegation.poolId !== undefined && delegation.drep !== undefined) {
+      return [
+        certificate.stakeAndVoteDelegation({
+          stake,
+          pool: delegation.poolId,
+          drep: delegation.drep,
+        }),
+      ];
+    }
+    if (delegation.poolId !== undefined) {
+      return delegation.register === true
+        ? [certificate.stakeRegistrationAndDelegation({ stake, pool: delegation.poolId })]
+        : [certificate.stakeDelegation({ stake, pool: delegation.poolId })];
+    }
+    if (delegation.drep !== undefined) {
+      return [certificate.voteDelegation({ stake, drep: delegation.drep })];
+    }
+    return [];
+  }
 
   /** A key creator must sign; a script creator is out of scope for these builders. */
   private creatorGuard(datum: CampaignDatum) {

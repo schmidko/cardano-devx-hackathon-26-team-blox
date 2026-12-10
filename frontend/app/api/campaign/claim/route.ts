@@ -16,6 +16,8 @@ export async function POST(request: Request) {
       action?: { kind: string; claimer?: string; proof?: string[]; index?: number };
       payer?: { changeAddress?: string; utxos?: unknown[] };
       payoutAddress?: string;
+      delegation?: { stakeCredential: string; poolId?: string; drep?: string; register?: boolean };
+      signers?: string[];
     };
 
     if (!body.address || !body.action || !body.payer?.changeAddress || !body.payer.utxos) {
@@ -42,6 +44,8 @@ export async function POST(request: Request) {
       action,
       payer: { changeAddress: body.payer.changeAddress, utxos: body.payer.utxos },
       payoutAddress: body.payoutAddress ?? body.payer.changeAddress,
+      delegation: body.delegation,
+      signers: body.signers,
     });
 
     return NextResponse.json(built);
