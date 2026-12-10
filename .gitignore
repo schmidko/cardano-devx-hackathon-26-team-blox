@@ -32,3 +32,7 @@ Thumbs.db
 
 # Local toolchain (aiken/just/yaci binaries) – not part of the project
 .tools/
+
+# Local working notes (research, event rules) – deliberately not shipped in the
+# judged repository. Project documentation belongs in README.md, spec/ or docs/.
+/notes/
