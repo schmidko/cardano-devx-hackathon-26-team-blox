@@ -164,6 +164,27 @@ lib/
 └── format.ts               ADA/hash/percent helpers (tested)
 ```
 
+## Running against a chain
+
+The UI defaults to demo mode. To read a real devnet/preprod campaign:
+
+```bash
+# 1. a devnet or a configured provider (see Environment above)
+just -f devnet/Justfile dev
+
+# 2. create one campaign on it; the script prints the claim URL
+just -f off-chain/Justfile demo-campaign
+
+# 3. switch this app to chain mode and restart the dev server
+echo 'NEXT_PUBLIC_CLAIM_MODE=chain' >> .env.local
+just -f frontend/Justfile dev
+```
+
+Open the printed `/claim/<address>` URL: the page now reads the vault through
+`GET /api/campaign?address=…`, which resolves the connection from `../.env` and
+keeps the provider key on the server. Writing to chain (create, claim) is the next
+increment — those calls fail loudly instead of pretending.
+
 ## Status
 
 The UI runs end to end in demo mode. Missing before submission: the chain adapter
