@@ -4,14 +4,20 @@ build/
 dist/
 # Generated code (e.g. blueprint bundled into the off-chain library)
 *.generated.ts
+# Aiken's local build output — byte-identical to the tracked blueprint/plutus.json
+on-chain/plutus.json
 
 # Dependencies
 node_modules/
 
 # Environment
+# The root .env is the shared connection seam (see AGENTS.md) but is NOT tracked:
+# once a local devnet or provider port is provisioned it holds keys. A fresh
+# clone starts without it — consumers degrade gracefully to public fallbacks,
+# and a local devnet recreates it on `dev`.
+/.env
 .env.local
-# The off-chain secrets file (MNEMONIC). The root .env is the shared
-# connection seam and is committed.
+# The off-chain secrets file (MNEMONIC).
 off-chain/.env
 
 # IDE
@@ -23,3 +29,6 @@ off-chain/.env
 # OS
 .DS_Store
 Thumbs.db
+
+# Local toolchain (aiken/just/yaci binaries) – not part of the project
+.tools/
