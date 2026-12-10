@@ -1,6 +1,6 @@
 import type { Campaign, CampaignDraft } from './domain';
 import { shorten } from './domain';
-import { loadRegistry } from './campaign-registry';
+import { addToRegistry, loadRegistry } from './campaign-registry';
 import { enableWallet } from './wallet';
 import { resolvePaymentKeyHash, resolveStakeKeyHash } from '@meshsdk/core';
 
@@ -21,7 +21,8 @@ export interface CampaignAdapter {
   readonly mode: 'demo' | 'chain';
   list(): Promise<Campaign[]>;
   get(id: string): Promise<Campaign | null>;
-  create(draft: CampaignDraft): Promise<Campaign>;
+  /** `walletKey` is required in chain mode: it pays the deposit and signs. */
+  create(draft: CampaignDraft, options?: { walletKey?: string }): Promise<Campaign>;
   /**
    * Claim from the connected wallet. `walletKey` is the CIP-30 id the UI enabled;
    * demo mode ignores it, chain mode needs it to sign.
@@ -270,8 +271,90 @@ export const chainAdapter: CampaignAdapter = {
     }
   },
 
-  async create() {
-    throw new Error(WRITE_NOT_WIRED);
+  async create(draft, options) {
+    const walletKey = options?.walletKey;
+    if (draft.reward.unit !== 'lovelace') {
+      throw new Error('Creating token-reward campaigns from the UI is not wired yet.');
+    }
+    if (walletKey === undefined) {
+      throw new Error('Connect a wallet before creating a campaign.');
+    }
+
+    const wallet = await enableWallet(walletKey);
+    const [utxos, changeAddress] = await Promise.all([wallet.getUtxos(), wallet.getChangeAddress()]);
+
+    const response = await fetch('/api/campaign/create', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        perClaim: draft.reward.amount,
+        maxClaims: draft.maxClaims,
+        startsAt: draft.startsAt,
+        endsAt: draft.endsAt,
+        condition:
+          draft.condition.kind === 'pool'
+            ? { kind: 'pool', poolId: draft.condition.poolId }
+            : draft.condition.kind === 'drep'
+              ? { kind: 'drep', drepId: draft.condition.drepId }
+              : draft.condition.kind === 'allowlist'
+                ? { kind: 'allowlist', root: draft.condition.root }
+                : { kind: 'allowlist' },
+        payer: { changeAddress, utxos },
+      }),
+    });
+    const created = (await response.json()) as {
+      tx?: string;
+      address?: string;
+      policyId?: string;
+      error?: string;
+    };
+    if (!response.ok || created.tx === undefined || created.address === undefined) {
+      throw new Error(created.error ?? 'The campaign transaction could not be built.');
+    }
+
+    const signed = await wallet.signTx(created.tx, true);
+    const submitResponse = await fetch('/api/campaign/submit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ tx: signed }),
+    });
+    const submitted = (await submitResponse.json()) as { txHash?: string; error?: string };
+    if (!submitResponse.ok || submitted.txHash === undefined) {
+      throw new Error(submitted.error ?? 'The campaign transaction was rejected.');
+    }
+
+    const registered = addToRegistry(window.localStorage, {
+      address: created.address,
+      name: draft.name,
+      policyId: created.policyId ?? '',
+    });
+    void registered;
+
+    return wireToCampaign(
+      {
+        address: created.address,
+        unit: `${created.policyId ?? ''}63616d706169676e`,
+        lovelace: '0',
+        datum: {
+          creator: { kind: 'key', hash: '' },
+          reward: { kind: 'lovelace' },
+          perClaim: draft.reward.amount,
+          maxClaims: draft.maxClaims,
+          claimed: [],
+          startsAt: String(Date.parse(draft.startsAt)),
+          endsAt: String(Date.parse(draft.endsAt)),
+          closed: false,
+          condition:
+            draft.condition.kind === 'pool'
+              ? { kind: 'pool', poolId: draft.condition.poolId }
+              : draft.condition.kind === 'drep'
+                ? { kind: 'drep', drep: { kind: 'key', hash: draft.condition.drepId } }
+                : { kind: 'allowlist' },
+          root: '',
+        },
+      },
+      draft.name,
+    );
   },
 
   async claim(id, { walletKey }) {

@@ -17,10 +17,19 @@ import {
 import {
   CampaignContract,
   decodeCampaignDatum,
+  merkleRoot,
   settingsRefFor,
   type CampaignDatum,
 } from 'cardano-devx-hackathon-26-team-blox-off-chain';
-import { deserializeDatum, resolveTxHash, type UTxO } from '@meshsdk/core';
+import {
+  deserializeDatum,
+  resolvePaymentKeyHash,
+  resolveTxHash,
+  type UTxO,
+} from '@meshsdk/core';
+
+/** Lovelace the vault keeps for its identity NFT when the reward is withdrawn. */
+const VAULT_RESERVE = 2_000_000n;
 
 /**
  * What the API route sends to the browser: the same campaign, with every bigint
@@ -191,6 +200,102 @@ export async function buildClaimTx(input: ClaimBuildInput): Promise<{ tx: string
   });
 
   return { tx: built.tx, txHash: built.txHash };
+}
+
+export interface CreateCampaignInput {
+  perClaim: string;
+  maxClaims: number;
+  startsAt: string;
+  endsAt: string;
+  /** Condition, with `poolId`/`drep` in hex as the validator stores them. */
+  condition:
+    | { kind: 'pool'; poolId: string }
+    | { kind: 'drep'; drepId: string }
+    | { kind: 'allowlist'; root?: string };
+  /** Who pays and gets the change; also the campaign's creator. */
+  payer: { changeAddress: string; utxos: unknown[] };
+  vaultReserve?: bigint;
+}
+
+export interface CreatedCampaign {
+  tx: string;
+  txHash: string;
+  address: string;
+  policyId: string;
+  lovelace: string;
+}
+
+/**
+ * Build the unsigned create transaction: mint the identity NFT, lock the reward
+ * and write the initial datum. The browser signs and posts to `/submit`.
+ */
+export async function createCampaignTx(input: CreateCampaignInput): Promise<CreatedCampaign> {
+  const deployment = loadSettingsDeployment();
+  const { provider: fetcher } = provider();
+  const env = loadProviderEnv();
+  if (!env.ok) throw new Error(`Chain is not configured: ${env.missing.join('; ')}`);
+
+  const network = await resolveNetwork(
+    {
+      network: env.env.network,
+      networkId: env.env.networkId,
+      provider: env.env.provider,
+      mnemonic: [],
+    },
+    fetcher,
+  );
+
+  // The creator is the payer's payment key; an allowlist campaign without a
+  // published root defaults to exactly that key, so it is claimable at once.
+  const paymentKey = resolvePaymentKeyHash(input.payer.changeAddress);
+  const reserve = input.vaultReserve ?? VAULT_RESERVE;
+  const perClaim = BigInt(input.perClaim);
+
+  const condition =
+    input.condition.kind === 'pool'
+      ? { kind: 'pool' as const, poolId: input.condition.poolId }
+      : input.condition.kind === 'drep'
+        ? { kind: 'drep' as const, drep: { kind: 'key' as const, hash: input.condition.drepId } }
+        : { kind: 'allowlist' as const };
+
+  const root =
+    input.condition.kind === 'allowlist'
+      ? (input.condition.root?.trim() || merkleRoot([paymentKey]))
+      : '';
+
+  const contract = new CampaignContract({
+    provider: fetcher,
+    network,
+    wallet: {
+      changeAddress: input.payer.changeAddress,
+      utxos: input.payer.utxos as never,
+    },
+    settings: settingsRefFor(deployment, env.env.networkId),
+  });
+
+  const datum = {
+    creator: { kind: 'key' as const, hash: paymentKey },
+    reward: { kind: 'lovelace' as const },
+    perClaim,
+    maxClaims: input.maxClaims,
+    claimed: [],
+    startsAt: BigInt(Date.parse(input.startsAt)),
+    endsAt: BigInt(Date.parse(input.endsAt)),
+    closed: false,
+    condition,
+    root,
+  };
+
+  const lovelace = perClaim * BigInt(input.maxClaims) + reserve;
+  const created = await contract.createCampaign({ datum, lovelace, vaultReserve: reserve });
+
+  return {
+    tx: created.built.tx,
+    txHash: created.built.txHash,
+    address: created.scripts.address,
+    policyId: created.scripts.policyId,
+    lovelace: lovelace.toString(),
+  };
 }
 
 /** Submit a transaction the browser signed. */

@@ -16,8 +16,9 @@ import {
 import dayjs, { type Dayjs } from 'dayjs';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { getAdapter } from '@/lib/campaign-adapter';
+import { adapterMode, getAdapter } from '@/lib/campaign-adapter';
 import { toRawUnits, type CampaignDraft, type ConditionKind } from '@/lib/domain';
+import { useWallet } from './wallet-context';
 import { getTokenAdapter } from '@/lib/token-adapter';
 import { formatSupply, tokenLabel, type Token } from '@/lib/token';
 
@@ -51,6 +52,8 @@ export function CampaignForm() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tokens, setTokens] = useState<Token[]>([]);
+  const { session } = useWallet();
+  const chainMode = adapterMode() === 'chain';
 
   const kind = Form.useWatch('kind', form);
   const unit = Form.useWatch('unit', form);
@@ -118,7 +121,7 @@ export function CampaignForm() {
         endsAt: values.window[1].toISOString(),
       };
 
-      const created = await getAdapter().create(draft);
+      const created = await getAdapter().create(draft, { walletKey: session?.key });
       router.push(`/claim/${created.id}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -200,7 +203,12 @@ export function CampaignForm() {
           <Form.Item
             name="root"
             label="Guest list Merkle root"
-            rules={[{ required: true, message: 'Publish the root of the guest list first' }]}
+            rules={chainMode ? [] : [{ required: true, message: 'Publish the root of the guest list first' }]}
+            extra={
+              chainMode
+                ? 'Leave empty: the campaign is then claimable by the wallet that creates it.'
+                : undefined
+            }
           >
             <Input placeholder="32-byte hex root" />
           </Form.Item>

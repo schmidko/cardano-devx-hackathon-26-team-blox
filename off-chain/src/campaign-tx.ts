@@ -228,13 +228,20 @@ export class CampaignContract {
   ): Promise<{ built: BuiltTx; scripts: CampaignScriptSet }> => {
     // Mesh's wallet union types `getUtxos` loosely (UTxO | string); we need the
     // full UTxO, because the seed's tx hash and index parameterise the policy.
+    // A wallet can list its UTxOs; a payer snapshot carries them. Either way the
+    // seed must be a resolved UTxO, because its tx hash and index parameterise
+    // the one-shot policy.
     const walletLike = this.wallet as Partial<CampaignWallet>;
-    const walletUtxos =
+    const snapshot = this.wallet as { utxos?: Array<UTxO | string> };
+    const candidates = (
       typeof walletLike.getUtxos === "function"
         ? (((await walletLike.getUtxos()) as unknown as Array<UTxO | string> | null) ?? [])
-        : [];
-    const seed =
-      input.seed ?? walletUtxos.find((candidate): candidate is UTxO => typeof candidate !== "string");
+        : (snapshot.utxos ?? [])
+    ).filter(
+      (candidate): candidate is UTxO =>
+        typeof candidate !== "string" && typeof (candidate as UTxO).input === "object",
+    );
+    const seed = input.seed ?? candidates[0];
     if (seed === undefined) throw new Error("No UTxOs found in wallet");
 
     const scripts = this.scriptsFor(
