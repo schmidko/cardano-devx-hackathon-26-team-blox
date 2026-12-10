@@ -104,19 +104,35 @@ replaces the demo one.
 
 ## Environment
 
+Three environments, one resolution order. `NEXT_PUBLIC_CLAIM_MODE` decides
+*whether* the UI uses the chain; the variables below decide *which* chain.
+
+| Environment | Trigger | Provider | Notes |
+|---|---|---|---|
+| **local** | `INDEXER_URL` set | Yaci devnet (Blockfrost-compatible) | written into `../.env` by `just -f devnet/Justfile dev` |
+| **preprod** | `CARDANO_NETWORK=preprod` + `DEMETER_API_KEY` | Demeter Blockfrost port | the judged environment |
+| **mainnet** | `CARDANO_NETWORK=mainnet` + key | Demeter Blockfrost port | supported, not used for the hackathon |
+| demo | `NEXT_PUBLIC_CLAIM_MODE=demo` | none | localStorage, no wallet needed |
+
+Precedence (implemented once, in `off-chain/src/node.ts` → `loadProviderEnv`):
+
+1. `INDEXER_URL` → local devnet, no key needed.
+2. `BLOCKFROST_URL` → any Blockfrost-compatible endpoint (your own key/host).
+3. `DEMETER_API_KEY` (alias `BLOCKFROST_API_KEY`) → Demeter URL derived from
+   `CARDANO_NETWORK`.
+
 ```bash
 cp .env.example .env
-# edit BLOCKFROST_API_KEY
+# edit DEMETER_API_KEY (or point BLOCKFROST_URL at your own provider)
 ```
 
-The key is read by **server-side route handlers only**, never inlined into the
-browser bundle — a variable without the `NEXT_PUBLIC_` prefix is invisible to client
-code by construction. That is also why there is no separate backend: the two
-server-side jobs (holding the key, building the Merkle root of eligible stake keys)
-are API routes in this same app.
+Everything hosted goes through Demeter, so there is exactly one key and one URL
+shape per network. The key is read by **server-side route handlers only** — no
+`NEXT_PUBLIC_` prefix, so it is invisible to client code. A `MNEMONIC` is never
+needed here: the browser wallet signs.
 
-`NEXT_PUBLIC_CLAIM_MODE` is the one deliberate exception: it is a public flag
-(`demo`/`chain`), not a secret.
+`NEXT_PUBLIC_CLAIM_MODE` is the one deliberate public variable: a mode flag, not
+a secret.
 
 ## Layout
 

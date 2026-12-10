@@ -18,11 +18,15 @@ import { chainTime, ProtocolSettings, type SettingsDeployment } from "./settings
 // package root ("." → ./contract + ./settings), which already carries the
 // bundled blueprint, and build their own BrowserWallet.
 
-const NETWORK_IDS = { preview: 0, preprod: 0, mainnet: 1 } as const;
+// `local` is the Yaci devnet: testnet-style addresses (id 0), reached through
+// INDEXER_URL instead of a hosted provider. `preview` is kept because older
+// .env files may still carry it.
+const NETWORK_IDS = { local: 0, preview: 0, preprod: 0, mainnet: 1 } as const;
 export type Network = keyof typeof NETWORK_IDS;
 
 // Demeter's Blockfrost-compatible API, authenticated by the key in the hostname.
-const demeterUrl = (network: Network, apiKey: string) =>
+// Everything hosted goes through Demeter: one key, one URL shape per network.
+const demeterUrl = (network: Exclude<Network, "local">, apiKey: string) =>
   `https://${apiKey}.cardano-${network}.blockfrost-m1.demeter.run/api/v0`;
 
 // How this project reaches the chain. The choice is driven entirely by the
@@ -51,6 +55,17 @@ export type EnvResult =
   | { ok: true; env: GiftCardEnv }
   | { ok: false; missing: string[] };
 
+/** Environment without any signing material — what a browser app can use. */
+export type ProviderEnv = {
+  network: Network;
+  networkId: 0 | 1;
+  provider: ProviderConfig;
+};
+
+export type ProviderEnvResult =
+  | { ok: true; env: ProviderEnv }
+  | { ok: false; missing: string[] };
+
 /**
  * Load configuration from the environment. Reads the given dotenv files (the
  * shared `../.env` for CARDANO_NETWORK + the infrastructure connection details,
@@ -62,37 +77,77 @@ export type EnvResult =
  * MNEMONIC. CARDANO_NETWORK is optional (preview | preprod | mainnet;
  * default preview).
  */
-export function loadEnv(
+/**
+ * Resolve the chain connection without any signing material.
+ *
+ * Resolution order (first match wins, never mixed):
+ *   1. `INDEXER_URL`          → local Yaci devnet (no key, network becomes local)
+ *   2. `BLOCKFROST_URL`       → any Blockfrost-compatible endpoint (own key/host)
+ *   3. `DEMETER_API_KEY`      → Demeter URL derived from `CARDANO_NETWORK`
+ *                               (`BLOCKFROST_API_KEY` is accepted as an alias)
+ *
+ * `CARDANO_NETWORK` is one of `local | preprod | mainnet` (default: preprod, or
+ * local when a devnet is running). A frontend can call this; it never touches
+ * `node:fs` beyond dotenv and never needs a mnemonic.
+ */
+export function loadProviderEnv(
   envFiles = ["../.env", ".env.local", ".env"],
-): EnvResult {
+): ProviderEnvResult {
   for (const path of envFiles) {
     if (existsSync(path)) loadDotenv({ path, override: false });
   }
 
-  const network = (process.env.CARDANO_NETWORK ?? "preview") as Network;
-  const mnemonicRaw = process.env.MNEMONIC ?? "";
   const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
+  const declared = (process.env.CARDANO_NETWORK ?? "").trim() as Network | "";
+  const network: Network = declared || (indexerUrl ? "local" : "preprod");
 
   const missing: string[] = [];
-  if (!(network in NETWORK_IDS))
-    missing.push("CARDANO_NETWORK (one of preview|preprod|mainnet)");
+  if (!(network in NETWORK_IDS)) {
+    missing.push("CARDANO_NETWORK (one of local|preprod|mainnet)");
+  }
 
-  // The connection seam: a local devnet (INDEXER_URL) wins over Demeter.
-  let provider: ProviderConfig;
+  // 1. A running devnet wins: its connection details are written into ../.env by
+  //    the devnet component, and no hosted provider is involved.
   if (indexerUrl) {
     const adminUrl = (process.env.YACI_ADMIN_URL ?? "").trim();
-    provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
-  } else {
-    const apiKey = (process.env.DEMETER_API_KEY ?? "").trim();
-    if (!apiKey) missing.push("DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
-    provider = {
-      kind: "blockfrost",
-      url: demeterUrl(network in NETWORK_IDS ? network : "preview", apiKey),
+    return {
+      ok: true,
+      env: {
+        network: "local",
+        networkId: NETWORK_IDS.local,
+        provider: { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined },
+      },
     };
   }
 
-  // A signing wallet is needed in both modes.
-  if (!mnemonicRaw.trim()) missing.push("MNEMONIC");
+  if (network === "local") {
+    return { ok: false, missing: ["INDEXER_URL (CARDANO_NETWORK=local needs a running devnet)"] };
+  }
+
+  // 2. An explicit endpoint — lets a reviewer point us at their own Blockfrost
+  //    project (or any compatible host) without changing code.
+  const explicitUrl = (process.env.BLOCKFROST_URL ?? "").trim();
+  if (explicitUrl) {
+    return {
+      ok: true,
+      env: {
+        network,
+        networkId: NETWORK_IDS[network],
+        provider: { kind: "blockfrost", url: explicitUrl },
+      },
+    };
+  }
+
+  // 3. Demeter, derived from the key and the network.
+  const apiKey =
+    (process.env.DEMETER_API_KEY ?? "").trim() ||
+    (process.env.BLOCKFROST_API_KEY ?? "").trim();
+  if (!apiKey) {
+    missing.push(
+      "DEMETER_API_KEY (or BLOCKFROST_URL, or start a local devnet: INDEXER_URL)",
+    );
+  }
+
   if (missing.length > 0) return { ok: false, missing };
 
   return {
@@ -100,8 +155,28 @@ export function loadEnv(
     env: {
       network,
       networkId: NETWORK_IDS[network],
-      provider,
-      mnemonic: mnemonicRaw.trim().split(/\s+/),
+      provider: { kind: "blockfrost", url: demeterUrl(network as Exclude<Network, "local">, apiKey) },
+    },
+  };
+}
+
+/** Full backend environment: the connection plus the signing wallet material. */
+export function loadEnv(
+  envFiles = ["../.env", ".env.local", ".env"],
+): EnvResult {
+  const resolved = loadProviderEnv(envFiles);
+  if (!resolved.ok) return resolved;
+
+  const mnemonicRaw = (process.env.MNEMONIC ?? "").trim();
+  if (!mnemonicRaw) return { ok: false, missing: ["MNEMONIC"] };
+
+  return {
+    ok: true,
+    env: {
+      network: resolved.env.network,
+      networkId: resolved.env.networkId,
+      provider: resolved.env.provider,
+      mnemonic: mnemonicRaw.split(/\s+/),
     },
   };
 }
@@ -129,7 +204,14 @@ export async function resolveNetwork(
   env: GiftCardEnv,
   provider: ChainProvider,
 ): Promise<NetworkInput> {
-  if (env.provider.kind !== "yaci") return env.network;
+  if (env.provider.kind !== "yaci") {
+    // Mesh knows the public networks by name. `local` always arrives with a Yaci
+    // provider (see loadProviderEnv), so it cannot reach this branch — but the
+    // type has to be narrowed explicitly.
+    if (env.network === "mainnet") return "mainnet";
+    if (env.network === "preprod") return "preprod";
+    return "preview";
+  }
 
   let slotLengthMs = 1000;
   let epochLength = 432000;
