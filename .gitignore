@@ -36,3 +36,7 @@ Thumbs.db
 # Local working notes (research, event rules) – deliberately not shipped in the
 # judged repository. Project documentation belongs in README.md, spec/ or docs/.
 /notes/
+
+# Devnet run artifacts (logs, CLI history) — recreated on every `just dev`
+devnet/logs/
+devnet/yaci-cli.history
