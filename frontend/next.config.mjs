@@ -15,6 +15,18 @@ const nextConfig = {
    * can run side by side; production keeps the default `.next`.
    */
   distDir: process.env.NEXT_DIST_DIR || '.next',
+
+  // The off-chain package ships TypeScript-built ESM and lives outside this app;
+  // Next has to compile it (and Mesh, which it imports) for the server routes.
+  transpilePackages: [
+    'cardano-devx-hackathon-26-team-blox-off-chain',
+    '@meshsdk/core',
+    '@meshsdk/transaction',
+    '@meshsdk/wallet',
+    '@meshsdk/provider',
+    '@meshsdk/common',
+    '@meshsdk/core-cst',
+  ],
 };
 
 export default nextConfig;

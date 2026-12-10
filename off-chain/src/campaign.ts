@@ -237,3 +237,111 @@ export function campaignAddress(scripts: CampaignScripts, params: CampaignParams
   );
   return resolvePlutusScriptAddress({ code: applied, version: 'V3' }, networkId);
 }
+
+// ------------------------------------------------------------------ decode ----
+// The chain gives back Plutus Data in the "JSON" shape Mesh's `deserializeDatum`
+// produces: `{ constructor, fields }`, `{ int }`, `{ bytes }`, `{ list }`. These
+// helpers turn that back into the typed model, so the UI never sees raw Data.
+
+type RawData =
+  | { constructor: bigint | number; fields: RawData[] }
+  | { int: bigint | number }
+  | { bytes: string }
+  | { list: RawData[] };
+
+const rawConstr = (data: RawData): { alternative: number; fields: RawData[] } => {
+  if (!("constructor" in data)) throw new Error("Expected a constructor in the campaign datum.");
+  const node = data as { constructor: bigint | number; fields?: RawData[] };
+  return { alternative: Number(node.constructor), fields: node.fields ?? [] };
+};
+
+const rawInt = (data: RawData): bigint => {
+  if (!("int" in data)) throw new Error("Expected an integer in the campaign datum.");
+  return BigInt(data.int);
+};
+
+const rawBytes = (data: RawData): Hex => {
+  if (!("bytes" in data)) throw new Error("Expected bytes in the campaign datum.");
+  return data.bytes;
+};
+
+const rawList = (data: RawData): RawData[] => {
+  if ("list" in data) return data.list;
+  // Aiken's `List<a>` is a plain Plutus list; Mesh may also hand back an array.
+  if (Array.isArray(data)) return data as unknown as RawData[];
+  throw new Error("Expected a list in the campaign datum.");
+};
+
+export function decodeCredential(data: RawData): Credential {
+  const { alternative, fields } = rawConstr(data);
+  const hash = rawBytes(fields[0]);
+  return alternative === 0 ? { kind: "key", hash } : { kind: "script", hash };
+}
+
+export function decodeReward(data: RawData): Reward {
+  const { alternative, fields } = rawConstr(data);
+  if (alternative === 0) return { kind: "lovelace" };
+  return { kind: "token", policy: rawBytes(fields[0]), name: rawBytes(fields[1]) };
+}
+
+export function decodeCondition(data: RawData): Condition {
+  const { alternative, fields } = rawConstr(data);
+  switch (alternative) {
+    case 0:
+      return { kind: "pool", poolId: rawBytes(fields[0]) };
+    case 1:
+      return { kind: "drep", drep: decodeCredential(fields[0]) };
+    case 2:
+      return {
+        kind: "token",
+        policy: rawBytes(fields[0]),
+        name: rawBytes(fields[1]),
+        minAmount: rawInt(fields[2]),
+      };
+    case 3:
+      return { kind: "allowlist" };
+    default:
+      throw new Error(`Unknown campaign condition alternative ${alternative}.`);
+  }
+}
+
+/** Turn a Plutus datum (as `deserializeDatum` returns it) into the typed model. */
+export function decodeCampaignDatum(data: unknown): CampaignDatum {
+  const { alternative, fields } = rawConstr(data as RawData);
+  if (alternative !== 0) throw new Error("Not a campaign datum.");
+
+  return {
+    creator: decodeCredential(fields[0]),
+    reward: decodeReward(fields[1]),
+    perClaim: rawInt(fields[2]),
+    maxClaims: Number(rawInt(fields[3])),
+    claimed: rawList(fields[4]).map((entry) => rawBytes(entry)),
+    startsAt: rawInt(fields[5]),
+    endsAt: rawInt(fields[6]),
+    closed: rawConstr(fields[7]).alternative === 1,
+    condition: decodeCondition(fields[8]),
+    root: rawBytes(fields[9]),
+  };
+}
+
+/** Decode a campaign action (useful for explorers and tests). */
+export function decodeCampaignAction(data: unknown): CampaignAction {
+  const { alternative, fields } = rawConstr(data as RawData);
+  switch (alternative) {
+    case 0:
+      return {
+        kind: "claim",
+        claimer: rawBytes(fields[0]),
+        proof: rawList(fields[1]).map((entry) => rawBytes(entry)),
+        index: Number(rawInt(fields[2])),
+      };
+    case 1:
+      return { kind: "close" };
+    case 2:
+      return { kind: "withdraw" };
+    case 3:
+      return { kind: "update-root", root: rawBytes(fields[0]) };
+    default:
+      throw new Error(`Unknown campaign action alternative ${alternative}.`);
+  }
+}

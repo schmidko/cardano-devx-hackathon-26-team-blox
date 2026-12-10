@@ -1,7 +1,10 @@
+import { deserializeDatum, serializeData } from '@meshsdk/core';
 import { describe, expect, it } from 'vitest';
 import {
   campaignActionData,
   campaignAddress,
+  decodeCampaignAction,
+  decodeCampaignDatum,
   campaignDatumData,
   campaignNftPolicy,
   conditionData,
@@ -12,6 +15,7 @@ import {
   rootFromProof,
   type CampaignDatum,
   type CampaignScripts,
+  type Condition,
 } from './campaign.js';
 
 /**
@@ -178,5 +182,51 @@ describe('script derivation', () => {
 
     // Deterministic: same parameters, same address.
     expect(campaignAddress(scripts, params, 0)).toBe(address);
+  });
+});
+
+describe('datum round trip', () => {
+  it('encodes, serializes and decodes back to the same campaign', () => {
+    const original: CampaignDatum = {
+      creator: { kind: 'script', hash: 'aa'.repeat(28) },
+      reward: { kind: 'token', policy: 'bb'.repeat(28), name: '424c4f58' },
+      perClaim: 25_000_000n,
+      maxClaims: 250,
+      claimed: ['cc'.repeat(28), 'dd'.repeat(28)],
+      startsAt: 1_700_000_000_000n,
+      endsAt: 1_700_100_000_000n,
+      closed: true,
+      condition: { kind: 'token', policy: 'ee'.repeat(28), name: '42', minAmount: 1_000_000n },
+      root: 'ff'.repeat(32),
+    };
+
+    const cbor = serializeData(campaignDatumData(original));
+    const decoded = decodeCampaignDatum(deserializeDatum(cbor));
+    expect(decoded).toEqual(original);
+  });
+
+  it('decodes every condition kind', () => {
+    const conditions: Condition[] = [
+      { kind: 'pool', poolId: '55'.repeat(28) },
+      { kind: 'drep', drep: { kind: 'key', hash: '66'.repeat(28) } },
+      { kind: 'token', policy: '77'.repeat(28), name: '41', minAmount: 7n },
+      { kind: 'allowlist' },
+    ];
+    for (const condition of conditions) {
+      const cbor = serializeData(campaignDatumData({ ...datum, condition }));
+      expect(decodeCampaignDatum(deserializeDatum(cbor)).condition).toEqual(condition);
+    }
+  });
+
+  it('decodes a claim action', () => {
+    const cbor = serializeData(
+      campaignActionData({ kind: 'claim', claimer: '88'.repeat(28), proof: ['99'], index: 2 }),
+    );
+    expect(decodeCampaignAction(deserializeDatum(cbor))).toEqual({
+      kind: 'claim',
+      claimer: '88'.repeat(28),
+      proof: ['99'],
+      index: 2,
+    });
   });
 });

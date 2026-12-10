@@ -1,4 +1,6 @@
 import type { Campaign, CampaignDraft } from './domain';
+import { shorten } from './domain';
+import { loadRegistry } from './campaign-registry';
 
 /**
  * The one seam between the UI and the chain.
@@ -149,23 +151,126 @@ export function createDemoAdapter(storage: StorageLike): CampaignAdapter {
   };
 }
 
-const NOT_WIRED =
-  'Chain mode is not wired yet: the campaign validator and the preprod deployment land before submission. Use NEXT_PUBLIC_CLAIM_MODE=demo to explore the UI.';
+/**
+ * Chain mode reads live campaign state through `/api/campaign`, which keeps the
+ * provider key on the server. Building and signing transactions is the next
+ * increment: `create` and `claim` fail loudly until then, they never pretend.
+ */
+const WRITE_NOT_WIRED =
+  'Writing to chain is not wired yet: creating and claiming campaigns needs the signed-transaction route. ' +
+  'Use NEXT_PUBLIC_CLAIM_MODE=demo to explore the UI.';
 
-/** Fails loudly on every call — never pretends a transaction was submitted. */
+export interface WireCampaign {
+  address: string;
+  unit: string;
+  lovelace: string;
+  datum: {
+    creator: { kind: 'key' | 'script'; hash: string };
+    reward: { kind: 'lovelace' } | { kind: 'token'; policy: string; name: string };
+    perClaim: string;
+    maxClaims: number;
+    claimed: string[];
+    startsAt: string;
+    endsAt: string;
+    closed: boolean;
+    condition:
+      | { kind: 'pool'; poolId: string }
+      | { kind: 'drep'; drep: { kind: 'key' | 'script'; hash: string } }
+      | { kind: 'token'; policy: string; name: string; minAmount: string }
+      | { kind: 'allowlist' };
+    root: string;
+  };
+}
+
+function hexToText(hex: string): string {
+  if (hex === '') return '';
+  const bytes = hex.match(/.{2}/g) ?? [];
+  return bytes.map((byte) => String.fromCharCode(parseInt(byte, 16))).join('');
+}
+
+/** Map the wire shape to the UI model. Names are off-chain, so they come from the registry. */
+export function wireToCampaign(wire: WireCampaign, name?: string): Campaign {
+  const { datum } = wire;
+  const condition =
+    datum.condition.kind === 'pool'
+      ? { kind: 'pool' as const, poolId: datum.condition.poolId }
+      : datum.condition.kind === 'drep'
+        ? { kind: 'drep' as const, drepId: datum.condition.drep.hash }
+        : datum.condition.kind === 'token'
+          ? {
+              kind: 'token' as const,
+              policyId: datum.condition.policy,
+              assetName: datum.condition.name,
+              minAmount: datum.condition.minAmount,
+            }
+          : { kind: 'allowlist' as const, root: datum.root };
+
+  const reward =
+    datum.reward.kind === 'lovelace'
+      ? { unit: 'lovelace' as const, amount: datum.perClaim, symbol: 'ADA' }
+      : {
+          unit: 'asset' as const,
+          amount: datum.perClaim,
+          symbol: hexToText(datum.reward.name) || shorten(datum.reward.policy, 6, 4),
+        };
+
+  return {
+    id: wire.address,
+    name: name ?? `Campaign ${shorten(wire.address, 10, 6)}`,
+    creator: datum.creator.hash,
+    condition,
+    reward,
+    maxClaims: datum.maxClaims,
+    claimCount: datum.claimed.length,
+    startsAt: new Date(Number(datum.startsAt)).toISOString(),
+    endsAt: new Date(Number(datum.endsAt)).toISOString(),
+    createdAt: new Date(Number(datum.startsAt)).toISOString(),
+    network: 'preprod',
+    contractAddress: wire.address,
+    closed: datum.closed,
+  };
+}
+
+async function fetchCampaign(address: string, name?: string): Promise<Campaign> {
+  const response = await fetch(`/api/campaign?address=${encodeURIComponent(address)}`);
+  const body = (await response.json()) as WireCampaign | { error?: string };
+  if (!response.ok) {
+    throw new Error('error' in body ? body.error ?? 'chain read failed' : 'chain read failed');
+  }
+  return wireToCampaign(body as WireCampaign, name);
+}
+
 export const chainAdapter: CampaignAdapter = {
   mode: 'chain',
+
   async list() {
-    throw new Error(NOT_WIRED);
+    const entries = loadRegistry(window.localStorage);
+    const campaigns = await Promise.all(
+      entries.map(async (entry) => {
+        try {
+          return await fetchCampaign(entry.address, entry.name);
+        } catch {
+          return null;
+        }
+      }),
+    );
+    return campaigns.filter((campaign): campaign is Campaign => campaign !== null);
   },
-  async get() {
-    throw new Error(NOT_WIRED);
+
+  async get(id) {
+    try {
+      return await fetchCampaign(id);
+    } catch {
+      return null;
+    }
   },
+
   async create() {
-    throw new Error(NOT_WIRED);
+    throw new Error(WRITE_NOT_WIRED);
   },
+
   async claim() {
-    throw new Error(NOT_WIRED);
+    throw new Error(WRITE_NOT_WIRED);
   },
 };
 

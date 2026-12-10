@@ -45,6 +45,8 @@ export interface Campaign {
   contractAddress?: string;
   /** Protocol-level pause flag (contracts-library Settings). */
   paused?: boolean;
+  /** Campaign stopped early by its creator; the vault keeps its identity. */
+  closed?: boolean;
   /**
    * Demo-mode bookkeeping only. On chain this is a claim bitmap inside the
    * campaign datum, never a list of addresses.
@@ -80,6 +82,7 @@ export interface ClaimContext {
 
 export function campaignStatus(campaign: Campaign, now: number = Date.now()): CampaignStatus {
   if (campaign.paused) return 'paused';
+  if (campaign.closed) return 'ended';
   if (now < Date.parse(campaign.startsAt)) return 'upcoming';
   if (now >= Date.parse(campaign.endsAt)) return 'ended';
   if (campaign.claimCount >= campaign.maxClaims) return 'exhausted';
