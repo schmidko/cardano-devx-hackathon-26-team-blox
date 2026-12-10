@@ -21,5 +21,10 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
+- [`claim-campaign.md`](claim-campaign.md): **the protocol this repository
+  implements** — campaign vaults that pay a reward to claimants who prove the
+  condition inside the claiming transaction (delegation, token holding, guest
+  list). Drops the trusted snapshot service entirely.
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project. Replace it with your own protocol's spec.
+  generated project. Superseded by `claim-campaign.md`; kept until the validators
+  are replaced.
