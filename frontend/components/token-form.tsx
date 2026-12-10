@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toRawUnits } from '@/lib/domain';
 import { getTokenAdapter } from '@/lib/token-adapter';
+import { useWallet } from './wallet-context';
 import { isValidSymbol, normalizeSymbol, type TokenDraft } from '@/lib/token';
 
 const { Text } = Typography;
@@ -27,6 +28,7 @@ export function TokenForm() {
   const [form] = Form.useForm<FormValues>();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { session } = useWallet();
   const decimals = Form.useWatch('decimals', form) ?? 6;
 
   const submit = async (values: FormValues) => {
@@ -45,7 +47,7 @@ export function TokenForm() {
         description: values.description?.trim() || undefined,
         imageUrl: values.imageUrl?.trim() || undefined,
       };
-      await getTokenAdapter().create(draft);
+      await getTokenAdapter().create(draft, { walletKey: session?.key });
       router.push('/tokens');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -103,7 +105,9 @@ export function TokenForm() {
         </Form.Item>
 
         <Text type="secondary">
-          The token is minted to your wallet. Campaigns can then pay it out or require holding it.
+          The token is minted to your wallet. In chain mode the policy is a signature script
+          locked to a slot about six hours out: after that window the supply is frozen and can
+          never be minted again. Campaigns can then pay it out or require holding it.
         </Text>
 
         <Form.Item style={{ marginTop: 24, marginBottom: 0 }}>

@@ -22,11 +22,23 @@ import {
   type CampaignDatum,
 } from 'cardano-devx-hackathon-26-team-blox-off-chain';
 import {
+  TxBuilder,
   deserializeDatum,
+  guard as guardIntent,
+  mint,
+  validity,
+  resolveNativeScriptHash,
+  resolveNativeScriptHex,
   resolvePaymentKeyHash,
   resolveTxHash,
   type UTxO,
 } from '@meshsdk/core';
+
+/** A native-script policy needs the payer's signature; state it explicitly so the
+ * evaluator sees the witness and the script is satisfied. */
+function guard0(address: string) {
+  return guardIntent.pubKey({ address });
+}
 
 /** Lovelace the vault keeps for its identity NFT when the reward is withdrawn. */
 const VAULT_RESERVE = 2_000_000n;
@@ -304,6 +316,98 @@ export async function createCampaignTx(input: CreateCampaignInput): Promise<Crea
     address: created.scripts.address,
     policyId: created.scripts.policyId,
     lovelace: lovelace.toString(),
+  };
+}
+
+export interface MintTokenInput {
+  /** Display name; off-chain only. */
+  name: string;
+  /** Ticker, 1–9 characters. Its hex form is the asset name. */
+  symbol: string;
+  decimals: number;
+  /** Raw units (supply × 10^decimals). */
+  supply: string;
+  payer: { changeAddress: string; utxos?: unknown[] };
+}
+
+export interface MintedToken {
+  tx: string;
+  txHash: string;
+  policyId: string;
+  assetName: string;
+  unit: string;
+  /** Slot after which the policy can no longer mint: the supply is frozen then. */
+  frozenAfterSlot: number;
+}
+
+/**
+ * Build the unsigned mint transaction for a native token.
+ *
+ * The policy is a signature script for the payer **locked until a slot**: minting
+ * is possible only before that slot, so the supply is fixed once the window
+ * closes. No Plutus script, no parameter application, nothing to deploy.
+ */
+export async function mintTokenTx(input: MintTokenInput): Promise<MintedToken> {
+  const { provider: fetcher } = provider();
+  const env = loadProviderEnv();
+  if (!env.ok) throw new Error(`Chain is not configured: ${env.missing.join('; ')}`);
+
+  const latest = (await fetcher.get('blocks/latest')) as { slot?: number };
+  const currentSlot = Number(latest.slot ?? 0);
+  if (!Number.isFinite(currentSlot) || currentSlot <= 0) {
+    throw new Error('Could not read the current slot from the provider.');
+  }
+  const freezeSlot = currentSlot + 21_600; // ~6 h at one-second slots
+
+  const assetName = Buffer.from(input.symbol.trim().toUpperCase(), 'utf8').toString('hex');
+  const supply = BigInt(input.supply);
+  if (supply <= 0n) throw new Error('The supply must be positive.');
+
+  // Native script: the payer's signature AND a slot bound. Once the slot passes,
+  // the policy can never mint again — the supply is frozen without any Plutus
+  // deployment.
+  const nativeScript = {
+    type: 'all' as const,
+    scripts: [
+      { type: 'sig' as const, keyHash: resolvePaymentKeyHash(input.payer.changeAddress) },
+      { type: 'before' as const, slot: String(freezeSlot) },
+    ],
+  };
+  const scriptCbor = resolveNativeScriptHex(nativeScript);
+  const policyId = resolveNativeScriptHash(nativeScript);
+
+  const network = await resolveNetwork(
+    {
+      network: env.env.network,
+      networkId: env.env.networkId,
+      provider: env.env.provider,
+      mnemonic: [],
+    },
+    fetcher,
+  );
+
+  const utxos = input.payer.utxos ?? (await fetcher.fetchAddressUTxOs(input.payer.changeAddress));
+  const builder = new TxBuilder({ network, provider: fetcher });
+
+  const built = await builder.build(
+    [
+      mint.native({ script: scriptCbor, assets: { [assetName]: supply } }),
+      // `before` is an upper-bound predicate: the transaction's validity range
+      // must end before the freeze slot, so state it explicitly (one hour short
+      // of the freeze to absorb slot rounding).
+      validity({ until: Date.now() + 5 * 3_600_000 }),
+      guard0(input.payer.changeAddress),
+    ],
+    { payer: { changeAddress: input.payer.changeAddress, utxos: utxos as never } },
+  );
+
+  return {
+    tx: built.tx,
+    txHash: built.txHash,
+    policyId,
+    assetName,
+    unit: `${policyId}${assetName}`,
+    frozenAfterSlot: freezeSlot,
   };
 }
 

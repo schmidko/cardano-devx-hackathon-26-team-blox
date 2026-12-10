@@ -1,4 +1,6 @@
 import type { StorageLike } from './campaign-adapter';
+import { addTokenToRegistry, loadTokenRegistry, type TokenRegistryEntry } from './token-registry';
+import { enableWallet } from './wallet';
 import type { Token, TokenDraft } from './token';
 import { isLikelyPaymentAddress, normalizeSymbol } from './token';
 
@@ -17,7 +19,8 @@ export interface SendInput {
 export interface TokenAdapter {
   readonly mode: 'demo' | 'chain';
   list(): Promise<Token[]>;
-  create(draft: TokenDraft): Promise<Token>;
+  /** `walletKey` is required in chain mode: it pays and signs the mint. */
+  create(draft: TokenDraft, options?: { walletKey?: string }): Promise<Token>;
   send(input: SendInput): Promise<{ txId: string }>;
 }
 
@@ -135,22 +138,92 @@ export function createDemoTokenAdapter(storage: StorageLike): TokenAdapter {
   };
 }
 
-const NOT_WIRED =
-  'Token minting is not wired yet: the one-shot minting policy and the preprod deployment land before submission. Use NEXT_PUBLIC_CLAIM_MODE=demo to explore the UI.';
-
-/** Never pretends a mint happened. */
+/**
+ * Chain mode: a token is minted for real under a native script locked to a slot,
+ * so the supply freezes when the window closes. The list comes from the browser
+ * registry (with the chain as the source of truth for the supply itself).
+ */
 export const chainTokenAdapter: TokenAdapter = {
   mode: 'chain',
+
   async list() {
-    throw new Error(NOT_WIRED);
+    return loadTokenRegistry(window.localStorage).map(toToken);
   },
-  async create() {
-    throw new Error(NOT_WIRED);
+
+  async create(draft, options) {
+    const walletKey = options?.walletKey;
+    if (walletKey === undefined) throw new Error('Connect a wallet before minting a token.');
+
+    const wallet = await enableWallet(walletKey);
+    const changeAddress = await wallet.getChangeAddress();
+
+    const response = await fetch('/api/token/mint', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: draft.name,
+        symbol: draft.symbol,
+        decimals: draft.decimals,
+        supply: draft.supply,
+        payer: { changeAddress },
+      }),
+    });
+    const minted = (await response.json()) as {
+      tx?: string;
+      policyId?: string;
+      assetName?: string;
+      unit?: string;
+      frozenAfterSlot?: number;
+      error?: string;
+    };
+    if (!response.ok || minted.tx === undefined || minted.unit === undefined) {
+      throw new Error(minted.error ?? 'The mint transaction could not be built.');
+    }
+
+    const signed = await wallet.signTx(minted.tx, true);
+    const submitResponse = await fetch('/api/campaign/submit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ tx: signed }),
+    });
+    const submitted = (await submitResponse.json()) as { txHash?: string; error?: string };
+    if (!submitResponse.ok || submitted.txHash === undefined) {
+      throw new Error(submitted.error ?? 'The mint transaction was rejected.');
+    }
+
+    const entry = {
+      unit: minted.unit,
+      policyId: minted.policyId ?? '',
+      assetName: minted.assetName ?? '',
+      name: draft.name,
+      symbol: normalizeSymbol(draft.symbol),
+      decimals: draft.decimals,
+      supply: draft.supply,
+      frozenAfterSlot: minted.frozenAfterSlot ?? 0,
+    };
+    addTokenToRegistry(window.localStorage, entry);
+    return toToken(entry);
   },
+
   async send() {
-    throw new Error(NOT_WIRED);
+    throw new Error('Sending from the UI is not wired for chain mode yet.');
   },
 };
+
+function toToken(entry: TokenRegistryEntry): Token {
+  return {
+    id: entry.unit,
+    name: entry.name,
+    symbol: entry.symbol,
+    decimals: entry.decimals,
+    supply: entry.supply,
+    balance: entry.supply,
+    policyId: entry.policyId,
+    assetName: entry.assetName,
+    createdAt: new Date().toISOString(),
+    network: 'preprod',
+  };
+}
 
 /** Demo unless the deployment explicitly asks for chain mode. */
 export function getTokenAdapter(): TokenAdapter {
