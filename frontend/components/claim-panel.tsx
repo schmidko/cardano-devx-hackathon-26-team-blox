@@ -1,0 +1,147 @@
+'use client';
+
+import { Alert, Button, Card, Progress, Space, Statistic, Tag, Typography } from 'antd';
+import { useEffect, useMemo, useState } from 'react';
+import { getAdapter } from '@/lib/campaign-adapter';
+import {
+  campaignStatus,
+  claimState,
+  claimsLeft,
+  conditionLabel,
+  conditionKindLabel,
+  formatDuration,
+  formatReward,
+  progressPercent,
+  type Campaign,
+  type CampaignStatus,
+} from '@/lib/domain';
+import { useWallet } from './wallet-context';
+
+const { Text, Title } = Typography;
+
+const STATUS_COLOR: Record<CampaignStatus, string> = {
+  upcoming: 'default',
+  active: 'green',
+  ended: 'red',
+  exhausted: 'orange',
+  paused: 'gold',
+};
+
+const BUTTON_LABEL = {
+  connect: 'Connect wallet to claim',
+  paused: 'Protocol paused',
+  upcoming: 'Not started yet',
+  ended: 'Campaign ended',
+  exhausted: 'No rewards left',
+  'already-claimed': 'Already claimed',
+  ready: 'Claim now',
+} as const;
+
+interface Props {
+  campaign: Campaign;
+  onChanged: () => void;
+}
+
+/** Public claim view: status, requirement, remaining rewards, one action. */
+export function ClaimPanel({ campaign, onChanged }: Props) {
+  const { session, connect, wallets, connecting } = useWallet();
+  const [now, setNow] = useState(() => Date.now());
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const status = campaignStatus(campaign, now);
+  const alreadyClaimed = useMemo(
+    () => Boolean(session && campaign.claimedBy?.includes(session.address)),
+    [campaign.claimedBy, session],
+  );
+  const state = claimState(campaign, { now, connected: Boolean(session), alreadyClaimed });
+
+  const claim = async () => {
+    if (!session) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const { txId } = await getAdapter().claim(campaign.id, session.address);
+      setNotice(`Claim confirmed (${txId}).`);
+      onChanged();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const endsIn = formatDuration(Date.parse(campaign.endsAt) - now);
+
+  return (
+    <Card style={{ maxWidth: 620 }}>
+      <Space direction="vertical" size={20} style={{ width: '100%' }}>
+        <div>
+          <Space size={8} style={{ marginBottom: 8 }}>
+            <Tag color={STATUS_COLOR[status]}>{status.toUpperCase()}</Tag>
+            <Text type="secondary">{conditionKindLabel(campaign.condition.kind)}</Text>
+          </Space>
+          <Title level={2} style={{ margin: 0 }}>
+            {campaign.name}
+          </Title>
+        </div>
+
+        <Space size={40} wrap>
+          <Statistic title="Reward" value={formatReward(campaign.reward)} />
+          <Statistic title="Claims left" value={claimsLeft(campaign)} suffix={`/ ${campaign.maxClaims}`} />
+          <Statistic title={status === 'active' ? 'Ends in' : 'Window'} value={status === 'active' ? endsIn : status} />
+        </Space>
+
+        <div>
+          <Text type="secondary">Claimed</Text>
+          <Progress percent={progressPercent(campaign)} size="small" />
+        </div>
+
+        <Alert type="info" showIcon message="Requirement" description={conditionLabel(campaign.condition)} />
+
+        {campaign.paused && (
+          <Alert
+            type="warning"
+            showIcon
+            message="Protocol paused"
+            description="The contracts-library Settings flag has paused claims for every campaign."
+          />
+        )}
+
+        {notice && <Alert type="success" showIcon message={notice} />}
+        {error && <Alert type="error" showIcon message={error} />}
+
+        <Button
+          type="primary"
+          size="large"
+          block
+          className={state === 'connect' ? 'btn-accent' : undefined}
+          loading={busy || connecting}
+          disabled={state !== 'ready' && state !== 'connect'}
+          onClick={() => {
+            if (state === 'connect') {
+              if (wallets.length === 1) void connect(wallets[0].key);
+              return;
+            }
+            void claim();
+          }}
+        >
+          {state === 'connect' && wallets.length !== 1 ? 'Connect wallet to claim' : BUTTON_LABEL[state]}
+        </Button>
+
+        {session && (
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            Connected as {session.name}. You approve every transaction in your wallet.
+          </Text>
+        )}
+      </Space>
+    </Card>
+  );
+}

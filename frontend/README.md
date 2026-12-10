@@ -1,0 +1,176 @@
+# AdaVaults — campaign UI
+
+Next.js 15 (App Router) · React 19 · TypeScript · Ant Design · CIP-30 wallets.
+
+> **Independence.** AdaVaults is an independent community project. It is not
+> affiliated with, sponsored or endorsed by the Cardano Foundation. “ADA” refers
+> to the Cardano native asset. The Cardano Foundation owns the ADA and Cardano
+> word marks; this project does not use the Cardano logo and does not claim to be
+> official.
+
+This component is the **view and transaction-building surface** of the project. It
+reads the same two seams as everything else (see `../AGENTS.md`): the CIP-57
+blueprint in `../blueprint/plutus.json` and the connection variables in `../.env`.
+Nothing here imports on-chain or devnet source.
+
+## Run
+
+```bash
+just -f frontend/Justfile dev      # http://localhost:6222
+```
+
+The port is **6222** (set in `package.json`, not Next's default 3000 — 3000 is
+often taken by another dev server).
+
+`dev` is intentionally **not** aggregated at the top level — `just build`,
+`just test` and `just clean` are the only composed targets.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `just -f frontend/Justfile dev` | Next.js dev server on 6222 |
+| `just -f frontend/Justfile build` | production build (also typechecks) |
+| `just -f frontend/Justfile test` | unit tests (Vitest) |
+| `just -f frontend/Justfile typecheck` | `tsc --noEmit` |
+| `just -f frontend/Justfile clean` | remove build output and dependencies |
+
+## Routes
+
+| Route | Purpose |
+|---|---|
+| `/` | dashboard: product intro, key numbers, latest campaigns, tokens, status |
+| `/campaigns` | all campaigns, status, claims, reward |
+| `/create` | create a campaign (name, requirement, reward, window, max claims); `?token=<id>` pre-selects a reward token |
+| `/tokens` | native tokens created for campaigns, with supply and policy id |
+| `/tokens/create` | create a token (name, ticker, decimals, supply, description, logo) |
+| `/tokens/[tokenId]/send` | send tokens: recipient + amount, balance check, `Max` helper |
+| `/claim/[campaignId]` | public claim page — the link a pool or DRep shares |
+
+## Theming
+
+Two curated palettes, both driven by one source and switchable at runtime:
+
+| Mode | Name | Page | Surface | Accent |
+|---|---|---|---|---|
+| dark | **Midnight** | `#080c14` | `#0f1523` | emerald `#34d399` |
+| light | **Porcelain** | `#f5f7fb` | `#ffffff` | emerald `#0e9f6e` |
+
+- `lib/theme.ts` — palette tokens + `antdThemeFor(mode)` (Ant Design theme config,
+  including component overrides for Card, Table, Button, Input).
+- `app/globals.css` — the same palettes as CSS variables under
+  `[data-theme='dark']` / `[data-theme='light']`, plus the page background glow.
+- `components/theme-provider.tsx` — `next-themes` owns *mode* (system, persistence,
+  the pre-paint `data-theme` script that prevents a flash); Ant Design receives the
+  resolved mode.
+- `components/theme-toggle.tsx` — System / Light / Dark switch in the header.
+
+Add a colour to `palettes` **and** to `globals.css`; the two must stay in sync.
+
+## Tokens
+
+On Cardano a native token needs no contract — a launch is a minting policy plus
+one mint transaction. The app therefore treats a token as a first-class object
+(`lib/token.ts`) that campaigns consume in two places:
+
+- **as the reward**: campaigns pay it out, `?token=<id>` links straight from the
+  token row into the campaign form;
+- **as the requirement**: the "token holding" condition picks the same token and
+  converts a human amount to raw units with the token's own decimals.
+
+`lib/token-adapter.ts` mirrors the campaign adapter (`demo` / `chain`), so the
+flow is clickable now and mints for real once the one-shot policy exists.
+
+**Not built yet:** the minting policy itself, metadata (CIP-25 label 721) and any
+sale/liquidity step. Creating a token in demo mode records it locally and allocates
+a placeholder policy id — it does not mint anything.
+
+## Demo mode vs chain mode
+
+`lib/campaign-adapter.ts` is the only seam between UI and chain:
+
+- **demo** (default) — campaigns live in `localStorage` (`blox-campaigns:v1`) and are
+  seeded with three examples, so the whole flow is clickable without a wallet or
+  tADA. Claims are counted locally, a second claim from the same address is refused.
+- **chain** — preprod, built on the off-chain builders + Blockfrost route handlers.
+  **Not wired yet**: every call throws instead of pretending to submit a
+  transaction. Switch with `NEXT_PUBLIC_CLAIM_MODE=chain` once the validator and the
+  deployment exist.
+
+Everything the UI shows is derived from `(campaign, clock, wallet)` by pure
+functions in `lib/domain.ts` — status, claim state, remaining claims, deposit. That
+is what makes the screens testable and keeps them honest when the chain adapter
+replaces the demo one.
+
+## Environment
+
+```bash
+cp .env.example .env
+# edit BLOCKFROST_API_KEY
+```
+
+The key is read by **server-side route handlers only**, never inlined into the
+browser bundle — a variable without the `NEXT_PUBLIC_` prefix is invisible to client
+code by construction. That is also why there is no separate backend: the two
+server-side jobs (holding the key, building the Merkle root of eligible stake keys)
+are API routes in this same app.
+
+`NEXT_PUBLIC_CLAIM_MODE` is the one deliberate exception: it is a public flag
+(`demo`/`chain`), not a secret.
+
+## Layout
+
+```
+app/
+├── layout.tsx              header + content shell
+├── providers.tsx           ConfigProvider (theme) + WalletProvider
+├── page.tsx                dashboard (numbers + campaign/token sections)
+├── campaigns/page.tsx      table of all campaigns
+├── create/page.tsx         campaign form (Suspense: reads ?token=)
+├── tokens/page.tsx         token list
+├── tokens/create/page.tsx  token form
+├── tokens/[tokenId]/send/  send tokens (recipient, amount, balance)
+└── claim/[campaignId]/     public claim page
+components/
+├── app-footer.tsx          domain + independence disclaimer (server-rendered)
+├── app-header.tsx          nav, mode badge, wallet button
+├── campaign-card.tsx       campaign box (reward, progress, claim link)
+├── campaign-form.tsx       create form (mirrors the campaign datum)
+├── claim-panel.tsx         status, requirement, claim button
+├── wallet-button.tsx       CIP-30 picker
+└── wallet-context.tsx      wallet session provider
+lib/
+├── domain.ts               campaign model + pure derivations (tested)
+├── campaign-adapter.ts     demo + chain adapters (demo tested)
+├── token.ts                token model + formatting (tested)
+├── token-adapter.ts        demo + chain token adapters (demo tested)
+├── wallet.ts               CIP-30 detection, session persistence
+└── format.ts               ADA/hash/percent helpers (tested)
+```
+
+## Status
+
+The UI runs end to end in demo mode. Missing before submission: the chain adapter
+(Mesh transaction building + Blockfrost route handlers), campaign creation against a
+real vault, and the guest-list root builder.
+
+## Gotchas
+
+- **TypeScript is pinned to 5.x, not 7.** With `typescript@7` installed, Next 15
+  fails to apply the `@/*` path alias (`Can't resolve '@/lib/format'`). Keep
+  `typescript@^5` until Next supports 7.
+- **Ant Design must sit behind a `'use client'` boundary.** antd's modules have no
+  `'use client'` directive of their own, so importing them from a server component
+  fails at runtime. `app/providers.tsx` is that boundary.
+- **Never let `next dev` and `next build` share a build directory.** They used to
+  both write `.next`, so a production build during development replaced the chunks
+  the dev server's client manifest pointed at: the next refresh failed with
+  `TypeError: Cannot read properties of undefined (reading 'call')`, and a further
+  refresh served the HTML with a 404 for the CSS chunk (unstyled page). Dev now
+  writes `.next-dev` (`distDir` in `next.config.mjs`, set by the `dev` recipe), so
+  the two can run side by side. If a stale cache ever breaks a page, run
+  `just -f frontend/Justfile clean` and start again.
+- **`Could not find the module … SegmentViewNode`** in the dev log is the same
+  family of stale-bundle errors; clearing `.next-dev` fixes it.
+- **No `NEXT_PUBLIC_` prefix on the provider key.** A prefixed variable is inlined
+  into the browser bundle.

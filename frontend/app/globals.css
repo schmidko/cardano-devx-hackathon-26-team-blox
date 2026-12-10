@@ -1,0 +1,98 @@
+/* Two curated palettes, selected by next-themes' `data-theme` on <html>.
+   Mirrors lib/theme.ts — keep both in sync when a colour changes. */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0a0f1c;
+  --surface: #111827;
+  --surface-muted: #161f31;
+  --border: #243047;
+  --text: #e8edf7;
+  --text-muted: #93a4bf;
+  --primary: #3b82f6;
+  --primary-hover: #60a5fa;
+  --secondary: #14b8a6;
+  --secondary-hover: #2dd4bf;
+  --header: rgba(10, 15, 28, 0.82);
+  --glow: rgba(59, 130, 246, 0.16);
+  --brand-gradient: linear-gradient(135deg, #3b82f6 0%, #14b8a6 100%);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --page: #f6f8fc;
+  --surface: #ffffff;
+  --surface-muted: #eef2f9;
+  --border: #dce3ee;
+  --text: #0f172a;
+  --text-muted: #54637a;
+  --primary: #1d4ed8;
+  --primary-hover: #1e40af;
+  --secondary: #0f766e;
+  --secondary-hover: #0d9488;
+  --header: rgba(255, 255, 255, 0.86);
+  --glow: rgba(29, 78, 216, 0.12);
+  --brand-gradient: linear-gradient(135deg, #1d4ed8 0%, #0f766e 100%);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--page);
+  color: var(--text);
+}
+
+body {
+  background-image: radial-gradient(60rem 30rem at 50% -8rem, var(--glow), transparent 70%);
+  background-repeat: no-repeat;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, ui-sans-serif,
+    system-ui, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+::selection {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Keep long ids and addresses from stretching cards on narrow screens. */
+code,
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  word-break: break-all;
+}
+
+/* Accent actions use the teal accent: creating (campaign, token) and connecting
+   a wallet — the two moments where the user establishes something new. Blue
+   stays for interacting (claim, send). Status colours stay emerald/amber/red,
+   so "connect/create" and "active" never look like the same state. */
+.btn-accent.ant-btn {
+  background: var(--secondary);
+  border-color: var(--secondary);
+  color: #ffffff;
+}
+
+.btn-accent.ant-btn:not(:disabled):hover,
+.btn-accent.ant-btn:not(:disabled):focus-visible {
+  background: var(--secondary-hover);
+  border-color: var(--secondary-hover);
+  color: #ffffff;
+}
+
+.btn-accent.ant-btn:disabled {
+  background: var(--secondary);
+  border-color: var(--secondary);
+  color: #ffffff;
+  opacity: 0.5;
+}

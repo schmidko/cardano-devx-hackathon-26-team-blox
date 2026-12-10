@@ -1,0 +1,37 @@
+# Campaign frontend (Next.js + Ant Design) — part of
+# cardano-devx-hackathon-26-team-blox.
+#
+# Long-running mode lives here, not at the top level: AGENTS.md keeps `dev`
+# per-component so the aggregated targets stay terminal (build/test/clean).
+#
+#   just -f frontend/Justfile dev     # http://localhost:6222
+#
+# `build` runs a production build (which also typechecks). `test` runs the unit
+# tests. Neither needs a chain, a key, or the blueprint to be present: the
+# frontend degrades gracefully, exactly like the other consumers.
+
+# Install dependencies only when needed — node_modules is missing, or
+# package.json changed since the last install.
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+build: _install
+    @npm run --silent build
+
+test: _install
+    @npm run --silent test
+
+typecheck: _install
+    @npm run --silent typecheck
+
+# Dev writes to .next-dev so a production build (.next) can run alongside it;
+# sharing one directory corrupts the dev server's client manifest.
+dev: _install
+    @echo '▶ frontend · dev · http://localhost:6222'
+    @NEXT_DIST_DIR=.next-dev npm run --silent dev
+
+start: _install
+    @npm run --silent start
+
+clean:
+    rm -rf .next .next-dev node_modules tsconfig.tsbuildinfo next-env.d.ts
