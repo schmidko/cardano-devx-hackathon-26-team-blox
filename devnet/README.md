@@ -23,6 +23,27 @@ wait until the chain is advancing and the faucet can fund an address → run
 `integration.test.mjs` → always tear down). `just dev` is only for interactive
 work where you want a devnet to stay up.
 
+## Gotcha: socket path length (macOS)
+
+The devkit keeps the node's unix socket at
+`$YACI_CLI_HOME/local-clusters/default/node/node.sock`. macOS limits unix socket
+paths to about 104 characters, so a checkout inside a deep folder tree fails with:
+
+```
+connect(..) failed with error(-63): File name too long
+```
+
+Point the devkit at a short home directory instead — it keeps the ~2.4 GB of
+downloaded components there, so reuse one path rather than a fresh temp dir each
+time:
+
+```bash
+YACI_CLI_HOME=/tmp/yc just -f devnet/Justfile dev
+```
+
+The `dev` recipe also passes `YACI_CLI_HOME` through when it is already exported,
+so a wrapper script or a CI job can set it once.
+
 ## How off-chain connects to it
 
 `just dev` writes the standard connection keys into the shared `../.env`:

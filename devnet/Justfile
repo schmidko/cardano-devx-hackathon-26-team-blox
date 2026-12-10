@@ -34,10 +34,15 @@ test:
 # Uses the npm-distributed CLI (`npm install -g @bloxbean/yaci-devkit`). If you
 # use the Docker distribution instead, replace the last line with the devkit
 # directory's `./bin/devkit.sh start`. See ./README.md.
+# YACI_CLI_HOME is passed through explicitly: the devkit keeps the node's unix
+# socket under that directory, and macOS limits socket paths to ~104 characters.
+# A deep workspace path (e.g. a checkout inside a long folder tree) exceeds it and
+# the node fails with "File name too long". Override with a short path, e.g.
+#   YACI_CLI_HOME=/tmp/yc just -f devnet/Justfile dev
 dev:
     node scripts/set-env.mjs
     @echo "Starting Yaci DevKit devnet (Ctrl-C to stop) ..."
-    yaci-devkit up --enable-yaci-store
+    YACI_CLI_HOME="${YACI_CLI_HOME:-$HOME/.yaci-cli}" yaci-devkit up --enable-yaci-store
 
 # A devnet leaves nothing to build. `clean` stops a devnet if one is still
 # running and clears the connection details it published to ../.env. The npm
