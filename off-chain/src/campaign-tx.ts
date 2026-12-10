@@ -17,6 +17,7 @@ import {
   ISubmitter,
   mint,
   NetworkInput,
+  Payer,
   output,
   referenceInput,
   resolveScriptHash,
@@ -130,14 +131,19 @@ export interface CreatorActionInput {
 export interface CampaignContractInput {
   provider: CampaignProvider;
   network: NetworkInput;
-  wallet: CampaignWallet;
+  /**
+   * Who pays and gets the change. A wallet can sign; a snapshot
+   * (`{ changeAddress, utxos }`) builds an UNSIGNED transaction for a browser
+   * wallet to sign — that is how the server route keeps keys out of Node.
+   */
+  wallet: Payer;
   settings: SettingsRef;
 }
 
 export class CampaignContract {
   private readonly provider: CampaignProvider;
   private readonly builder: TxBuilder;
-  private readonly wallet: CampaignWallet;
+  private readonly wallet: Payer;
   private readonly settings: SettingsRef;
   private readonly scripts: CampaignScripts;
 
@@ -200,8 +206,11 @@ export class CampaignContract {
   ): Promise<{ built: BuiltTx; scripts: CampaignScriptSet }> => {
     // Mesh's wallet union types `getUtxos` loosely (UTxO | string); we need the
     // full UTxO, because the seed's tx hash and index parameterise the policy.
+    const walletLike = this.wallet as Partial<CampaignWallet>;
     const walletUtxos =
-      ((await this.wallet.getUtxos()) as unknown as Array<UTxO | string> | null) ?? [];
+      typeof walletLike.getUtxos === "function"
+        ? (((await walletLike.getUtxos()) as unknown as Array<UTxO | string> | null) ?? [])
+        : [];
     const seed =
       input.seed ?? walletUtxos.find((candidate): candidate is UTxO => typeof candidate !== "string");
     if (seed === undefined) throw new Error("No UTxOs found in wallet");

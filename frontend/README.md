@@ -182,8 +182,18 @@ just -f frontend/Justfile dev
 
 Open the printed `/claim/<address>` URL: the page now reads the vault through
 `GET /api/campaign?address=…`, which resolves the connection from `../.env` and
-keeps the provider key on the server. Writing to chain (create, claim) is the next
-increment — those calls fail loudly instead of pretending.
+keeps the provider key on the server.
+
+Writing is split the same way — the server never holds a signing key:
+
+| Route | Does |
+|---|---|
+| `POST /api/campaign/claim` | builds the **unsigned** claim for a payer snapshot `{ changeAddress, utxos }` |
+| `POST /api/campaign/submit` | submits the CBOR the browser wallet signed |
+
+`node ../off-chain/scripts/claim-via-api.mjs` exercises that loop end to end with a
+Mesh wallet in place of the browser. Wiring the claim button itself to it is the
+next increment; until then the button says so instead of pretending.
 
 ## Status
 

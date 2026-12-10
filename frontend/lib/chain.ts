@@ -8,15 +8,19 @@
  */
 
 import {
+  resolveNetwork,
   createProvider,
+  loadDeployment,
   loadProviderEnv,
   type ProviderConfig,
 } from 'cardano-devx-hackathon-26-team-blox-off-chain/node';
 import {
+  CampaignContract,
   decodeCampaignDatum,
+  settingsRefFor,
   type CampaignDatum,
 } from 'cardano-devx-hackathon-26-team-blox-off-chain';
-import { deserializeDatum } from '@meshsdk/core';
+import { deserializeDatum, resolveTxHash, type UTxO } from '@meshsdk/core';
 
 /**
  * What the API route sends to the browser: the same campaign, with every bigint
@@ -70,6 +74,8 @@ export function toWire(campaign: ChainCampaign): WireCampaign {
 
 export interface ChainCampaign {
   address: string;
+  /** The vault UTxO itself (needed to spend it). Not part of the wire shape. */
+  utxo: UTxO;
   datum: CampaignDatum;
   /** Lovelace currently locked in the vault. */
   lovelace: string;
@@ -116,6 +122,7 @@ export async function readCampaign(address: string): Promise<ChainCampaign | nul
     const datum = decodeCampaignDatum(deserializeDatum(utxo.output.plutusData));
     return {
       address,
+      utxo,
       datum,
       lovelace: lovelace.quantity,
       unit: nft.unit,
@@ -124,4 +131,80 @@ export async function readCampaign(address: string): Promise<ChainCampaign | nul
   }
 
   return null;
+}
+
+// --------------------------------------------------------------- writing ------
+
+export interface ClaimBuildInput {
+  address: string;
+  action: { kind: 'claim'; claimer: string; proof: string[]; index: number } | { kind: 'close' } | { kind: 'withdraw' };
+  /** The browser wallet's change address and UTxOs — the payer of the claim. */
+  payer: { changeAddress: string; utxos: unknown[] };
+  /** Where the reward goes; must be the wallet's own address for a claim. */
+  payoutAddress: string;
+  vaultReserve?: bigint;
+}
+
+/**
+ * Build the unsigned claim transaction. The browser signs it with the wallet's
+ * keys and posts it back to `/api/campaign/submit`; this server never sees a key.
+ */
+export async function buildClaimTx(input: ClaimBuildInput): Promise<{ tx: string; txHash: string }> {
+  const campaign = await readCampaign(input.address);
+  if (campaign === null) throw new Error('no campaign at this address');
+
+  const deployment = loadSettingsDeployment();
+  const { provider: fetcher } = provider();
+  const env = loadProviderEnv();
+  if (!env.ok) throw new Error(`Chain is not configured: ${env.missing.join('; ')}`);
+
+  const network = await resolveNetwork(
+    {
+      network: env.env.network,
+      networkId: env.env.networkId,
+      provider: env.env.provider,
+      mnemonic: [],
+    },
+    fetcher,
+  );
+
+  const contract = new CampaignContract({
+    provider: fetcher,
+    network,
+    wallet: { changeAddress: input.payer.changeAddress, utxos: input.payer.utxos as never },
+    settings: settingsRefFor(deployment, env.env.networkId),
+  });
+
+  const built = await contract.claimCampaign({
+    utxo: campaign.utxo,
+    datum: campaign.datum,
+    policyId: campaign.unit.slice(0, 56),
+    action: input.action,
+    payoutAddress: input.payoutAddress,
+    vaultReserve: input.vaultReserve,
+  });
+
+  return { tx: built.tx, txHash: built.txHash };
+}
+
+/** Submit a transaction the browser signed. */
+export async function submitSignedTx(tx: string): Promise<string> {
+  const { provider: fetcher } = provider();
+  await fetcher.submitTx(tx);
+  return resolveTxHash(tx);
+}
+
+/**
+ * The Settings deployment this network uses. Written by
+ * `just -f off-chain/Justfile settings-init`; overridable for preprod.
+ */
+function loadSettingsDeployment() {
+  const path = process.env.SETTINGS_DEPLOYMENT ?? '../off-chain/settings.json';
+  const deployment = loadDeployment(path);
+  if (deployment === null) {
+    throw new Error(
+      `No Settings deployment at ${path}. Launch one with \`just -f off-chain/Justfile settings-init\`.`,
+    );
+  }
+  return deployment;
 }
