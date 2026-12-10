@@ -116,6 +116,17 @@ export interface ClaimCampaignInput {
   vaultReserve?: bigint;
 }
 
+export interface CreatorActionInput {
+  utxo: UTxO;
+  datum: CampaignDatum;
+  policyId: Hex;
+  vaultReserve?: bigint;
+  /** Where the creator receives the remainder (withdraw only). */
+  creatorAddress?: string;
+  /** New Merkle root (update-root only). */
+  root?: Hex;
+}
+
 export interface CampaignContractInput {
   provider: CampaignProvider;
   network: NetworkInput;
@@ -291,6 +302,130 @@ export class CampaignContract {
       { payer: this.wallet },
     );
   };
+
+  /** Stop the campaign early. Nothing is paid out; the flag makes it observable. */
+  closeCampaign = async (input: CreatorActionInput): Promise<BuiltTx> => {
+    const nft = input.utxo.output.amount.find((asset) => asset.unit !== "lovelace");
+    const lovelace = input.utxo.output.amount.find((asset) => asset.unit === "lovelace");
+    if (nft === undefined || lovelace === undefined) {
+      throw new Error("The given UTxO is not a campaign vault (missing NFT or lovelace).");
+    }
+
+    return this.builder.build(
+      [
+        spend.plutus({
+          utxo: input.utxo,
+          script: {
+            code: this.campaignScriptFor(input.policyId, input.vaultReserve ?? 2_000_000n),
+            version: LANGUAGE_VERSION,
+          },
+          redeemer: { data: campaignActionData({ kind: "close" }) },
+          label: "campaign",
+        }),
+        output({
+          address: input.utxo.output.address,
+          value: { lovelace: BigInt(lovelace.quantity), [nft.unit]: BigInt(nft.quantity) },
+          datum: { type: "inline", data: campaignDatumData({ ...input.datum, closed: true }) },
+          label: "campaignContinuation",
+        }),
+        ...this.creatorGuard(input.datum),
+      ],
+      { payer: this.wallet },
+    );
+  };
+
+  /**
+   * Take back what is left. The vault keeps its identity NFT plus the lovelace
+   * reserve (an NFT-only UTxO would be below the min-UTxO and unspendable), and
+   * the creator receives the rest. Only valid after `ends_at` or after `close`.
+   */
+  withdrawRemaining = async (input: CreatorActionInput): Promise<BuiltTx> => {
+    if (input.datum.reward.kind !== "lovelace") {
+      throw new Error("Withdrawing a token reward is not implemented yet.");
+    }
+    if (input.creatorAddress === undefined) {
+      throw new Error("withdrawRemaining needs the creator's address.");
+    }
+
+    const nft = input.utxo.output.amount.find((asset) => asset.unit !== "lovelace");
+    const lovelace = input.utxo.output.amount.find((asset) => asset.unit === "lovelace");
+    if (nft === undefined || lovelace === undefined) {
+      throw new Error("The given UTxO is not a campaign vault (missing NFT or lovelace).");
+    }
+
+    const reserve = input.vaultReserve ?? 2_000_000n;
+    const total = BigInt(lovelace.quantity);
+    if (total < reserve) throw new Error("The vault holds less than the reserve.");
+
+    return this.builder.build(
+      [
+        spend.plutus({
+          utxo: input.utxo,
+          script: {
+            code: this.campaignScriptFor(input.policyId, reserve),
+            version: LANGUAGE_VERSION,
+          },
+          redeemer: { data: campaignActionData({ kind: "withdraw" }) },
+          label: "campaign",
+        }),
+        output({
+          address: input.utxo.output.address,
+          value: { lovelace: reserve, [nft.unit]: BigInt(nft.quantity) },
+          datum: { type: "inline", data: campaignDatumData(input.datum) },
+          label: "campaignContinuation",
+        }),
+        output({
+          address: input.creatorAddress,
+          value: { lovelace: total - reserve },
+          label: "creator",
+        }),
+        ...this.creatorGuard(input.datum),
+      ],
+      { payer: this.wallet },
+    );
+  };
+
+  /** Replace the allowlist root. Only before the campaign starts, only once. */
+  updateRoot = async (input: CreatorActionInput): Promise<BuiltTx> => {
+    if (input.root === undefined) throw new Error("updateRoot needs the new root.");
+    if (input.datum.condition.kind !== "allowlist") {
+      throw new Error("Only allowlist campaigns publish a root.");
+    }
+
+    const nft = input.utxo.output.amount.find((asset) => asset.unit !== "lovelace");
+    const lovelace = input.utxo.output.amount.find((asset) => asset.unit === "lovelace");
+    if (nft === undefined || lovelace === undefined) {
+      throw new Error("The given UTxO is not a campaign vault (missing NFT or lovelace).");
+    }
+
+    return this.builder.build(
+      [
+        spend.plutus({
+          utxo: input.utxo,
+          script: {
+            code: this.campaignScriptFor(input.policyId, input.vaultReserve ?? 2_000_000n),
+            version: LANGUAGE_VERSION,
+          },
+          redeemer: { data: campaignActionData({ kind: "update-root", root: input.root }) },
+          label: "campaign",
+        }),
+        output({
+          address: input.utxo.output.address,
+          value: { lovelace: BigInt(lovelace.quantity), [nft.unit]: BigInt(nft.quantity) },
+          datum: { type: "inline", data: campaignDatumData({ ...input.datum, root: input.root }) },
+          label: "campaignContinuation",
+        }),
+        ...this.creatorGuard(input.datum),
+      ],
+      { payer: this.wallet },
+    );
+  };
+
+  /** A key creator must sign; a script creator is out of scope for these builders. */
+  private creatorGuard(datum: CampaignDatum) {
+    if (datum.creator.kind !== "key") return [];
+    return [guard.pubKey({ keyHash: datum.creator.hash, label: "creator" })];
+  }
 
   /** The campaign UTxO created by a transaction, if it is still unspent. */
   getCampaignUtxo = async (txHash: string): Promise<UTxO | undefined> => {

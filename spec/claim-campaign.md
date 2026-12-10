@@ -273,9 +273,14 @@ the NFT or burns the NFT.
   constructor alternatives, the Merkle tree (including odd leaf counts), and the
   script/policy derivation.
 - **End to end on a Yaci devnet** (`campaign.integration.test.ts`): create a
-  campaign vault with its identity NFT, claim once under the allowlist condition
-  (vault value drops by exactly `per_claim`), and a second claim by the same key
-  is rejected by the script.
+  campaign vault with its identity NFT; claim once under the allowlist condition
+  (vault value drops by exactly `per_claim`); close the campaign (no payout, value
+  unchanged); withdraw the remainder (the vault keeps exactly `vault_reserve`,
+  the creator receives the rest); and a second claim by the same key is rejected
+  by the script.
+
+`updateRoot` has a builder and a validator rule but no E2E case yet — it needs a
+campaign created with a future `starts_at`, which the test does not do.
 
 ### Test plan (one test per invariant, minimum)
 

@@ -69,6 +69,7 @@ describe("campaign integration environment", () => {
   let vaultAddress: string;
   let policyId: string;
   let claimerKey: string;
+  const reserve = 2_000_000n;
 
   beforeAll(async () => {
     provider = new YaciProvider(indexerUrl, adminUrl);
@@ -142,7 +143,7 @@ describe("campaign integration environment", () => {
   }, 600_000);
 
   it("creates a campaign vault with its identity NFT", async () => {
-    const create = await contract.createCampaign({ datum, lovelace: 20_000_000n });
+    const create = await contract.createCampaign({ datum, lovelace: 20_000_000n, vaultReserve: reserve });
     vaultAddress = create.scripts.address;
     policyId = create.scripts.policyId;
 
@@ -185,6 +186,7 @@ describe("campaign integration environment", () => {
         index: 0,
       },
       payoutAddress: address,
+      vaultReserve: reserve,
     });
 
     await claim.sign();
@@ -200,6 +202,64 @@ describe("campaign integration environment", () => {
     );
     const lovelace = after[0].output.amount.find((asset) => asset.unit === "lovelace");
     expect(BigInt(lovelace!.quantity)).toBe(18_000_000n);
+  }, 300_000);
+
+  it("closes the campaign without paying anything out", async () => {
+    const vaultUtxos = await poll(
+      () => provider.fetchAddressUTxOs(vaultAddress),
+      (list) => list.length >= 1,
+      60,
+      1000,
+    );
+    const before = vaultUtxos[0].output.amount.find((asset) => asset.unit === "lovelace");
+
+    const close = await contract.closeCampaign({
+      utxo: vaultUtxos[0],
+      datum: { ...datum, claimed: [claimerKey] },
+      policyId,
+      vaultReserve: reserve,
+    });
+    await close.sign();
+    await close.submit();
+    await waitForTx(provider, close.txHash);
+
+    const after = await poll(
+      () => provider.fetchAddressUTxOs(vaultAddress),
+      (list) => list.length >= 1,
+      60,
+      1000,
+    );
+    const vaultLovelace = after[0].output.amount.find((asset) => asset.unit === "lovelace");
+    expect(vaultLovelace!.quantity).toBe(before!.quantity);
+  }, 300_000);
+
+  it("returns the remainder to the creator after close", async () => {
+    const vaultUtxos = await poll(
+      () => provider.fetchAddressUTxOs(vaultAddress),
+      (list) => list.length >= 1,
+      60,
+      1000,
+    );
+
+    const withdraw = await contract.withdrawRemaining({
+      utxo: vaultUtxos[0],
+      datum: { ...datum, claimed: [claimerKey], closed: true },
+      policyId,
+      vaultReserve: reserve,
+      creatorAddress: address,
+    });
+    await withdraw.sign();
+    await withdraw.submit();
+    await waitForTx(provider, withdraw.txHash);
+
+    const after = await poll(
+      () => provider.fetchAddressUTxOs(vaultAddress),
+      (list) => list.length >= 1,
+      60,
+      1000,
+    );
+    const vaultLovelace = after[0].output.amount.find((asset) => asset.unit === "lovelace");
+    expect(vaultLovelace!.quantity).toBe(reserve.toString());
   }, 300_000);
 
   it("refuses a second claim by the same key", async () => {
