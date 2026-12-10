@@ -12,8 +12,10 @@ const { Text } = Typography;
  * it. Both actions are equal-sized primary buttons — sending and starting a
  * campaign are peer actions in this flow, not a main one and a footnote.
  */
-export function TokenCard({ token }: { token: Token }) {
-  const balance = token.balance ?? token.supply;
+export function TokenCard({ token, balance: held }: { token: Token; balance?: string }) {
+  // `held` comes from the chain (wallet balance); demo mode falls back to the
+  // token's own bookkeeping.
+  const balance = held ?? token.balance ?? token.supply;
 
   return (
     <Card

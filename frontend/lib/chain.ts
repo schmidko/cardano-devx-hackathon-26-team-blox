@@ -51,6 +51,8 @@ export interface WireCampaign {
   address: string;
   unit: string;
   lovelace: string;
+  /** Every non-lovelace asset in the vault, i.e. the remaining reward. */
+  assets: Array<{ unit: string; quantity: string }>;
   datum: {
     creator: { kind: 'key' | 'script'; hash: string };
     reward: { kind: 'lovelace' } | { kind: 'token'; policy: string; name: string };
@@ -75,6 +77,7 @@ export function toWire(campaign: ChainCampaign): WireCampaign {
     address: campaign.address,
     unit: campaign.unit,
     lovelace: campaign.lovelace,
+    assets: campaign.assets,
     datum: {
       creator: datum.creator,
       reward: datum.reward,
@@ -97,6 +100,8 @@ export interface ChainCampaign {
   address: string;
   /** The vault UTxO itself (needed to spend it). Not part of the wire shape. */
   utxo: UTxO;
+  /** Non-lovelace assets in the vault (the remaining reward). */
+  assets: Array<{ unit: string; quantity: string }>;
   datum: CampaignDatum;
   /** Lovelace currently locked in the vault. */
   lovelace: string;
@@ -144,6 +149,9 @@ export async function readCampaign(address: string): Promise<ChainCampaign | nul
     return {
       address,
       utxo,
+      assets: utxo.output.amount
+        .filter((asset) => asset.unit !== 'lovelace')
+        .map((asset) => ({ unit: asset.unit, quantity: asset.quantity })),
       datum,
       lovelace: lovelace.quantity,
       unit: nft.unit,
@@ -420,6 +428,33 @@ export async function mintTokenTx(input: MintTokenInput): Promise<MintedToken> {
     assetName,
     unit: `${policyId}${assetName}`,
     frozenAfterSlot: freezeSlot,
+  };
+}
+
+/** Aggregate a wallet's balance: lovelace plus every native asset it holds. */
+export async function readBalance(address: string): Promise<{
+  lovelace: string;
+  assets: Array<{ unit: string; quantity: string }>;
+}> {
+  const { provider: fetcher } = provider();
+  const utxos = await fetcher.fetchAddressUTxOs(address);
+  const totals = new Map<string, bigint>();
+
+  for (const utxo of utxos) {
+    for (const asset of utxo.output.amount) {
+      totals.set(asset.unit, (totals.get(asset.unit) ?? 0n) + BigInt(asset.quantity));
+    }
+  }
+
+  const lovelace = totals.get('lovelace') ?? 0n;
+  totals.delete('lovelace');
+
+  return {
+    lovelace: lovelace.toString(),
+    assets: [...totals.entries()].map(([unit, quantity]) => ({
+      unit,
+      quantity: quantity.toString(),
+    })),
   };
 }
 

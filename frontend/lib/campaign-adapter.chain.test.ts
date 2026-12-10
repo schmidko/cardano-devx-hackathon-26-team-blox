@@ -44,7 +44,15 @@ describe('wireToCampaign', () => {
       ...wire,
       datum: { ...wire.datum, reward: { kind: 'token', policy: 'ee'.repeat(28), name: '424c4f58' } },
     });
-    expect(campaign.reward).toEqual({ unit: 'asset', amount: '2000000', symbol: 'BLOX' });
+    expect(campaign.reward).toEqual({
+      unit: 'asset',
+      amount: '2000000',
+      symbol: 'BLOX',
+      // The unit travels with the reward so the claim page can find the vault's
+      // remaining balance for it.
+      policyId: 'ee'.repeat(28),
+      assetName: '424c4f58',
+    });
   });
 
   it('maps every condition kind', () => {

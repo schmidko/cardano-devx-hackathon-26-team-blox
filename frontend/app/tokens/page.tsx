@@ -4,6 +4,7 @@ import { Button, Empty, Space, Typography } from 'antd';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { TokenCard } from '@/components/token-card';
+import { useWallet } from '@/components/wallet-context';
 import { getTokenAdapter } from '@/lib/token-adapter';
 import type { Token } from '@/lib/token';
 
@@ -11,6 +12,25 @@ const { Title, Paragraph, Text } = Typography;
 
 export default function TokensPage() {
   const [tokens, setTokens] = useState<Token[] | null>(null);
+  const [balances, setBalances] = useState<Record<string, string>>({});
+  const { session } = useWallet();
+
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    fetch(`/api/wallet/balance?address=${encodeURIComponent(session.address)}`)
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error('balance'))))
+      .then((body: { assets?: Array<{ unit: string; quantity: string }> }) => {
+        if (!active) return;
+        setBalances(
+          Object.fromEntries((body.assets ?? []).map((asset) => [asset.unit, asset.quantity])),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [session]);
 
   useEffect(() => {
     let active = true;
@@ -61,7 +81,11 @@ export default function TokensPage() {
           }}
         >
           {tokens.map((token) => (
-            <TokenCard key={token.id} token={token} />
+            <TokenCard
+              key={token.id}
+              token={token}
+              balance={balances[token.id] ?? balances[`${token.policyId ?? ''}${token.assetName ?? ''}`]}
+            />
           ))}
         </div>
       )}

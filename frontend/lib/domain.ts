@@ -50,6 +50,8 @@ export interface Campaign {
   paused?: boolean;
   /** Campaign stopped early by its creator; the vault keeps its identity. */
   closed?: boolean;
+  /** Assets currently in the vault (remaining reward), from chain mode. */
+  vaultAssets?: Array<{ unit: string; quantity: string }>;
   /**
    * Demo-mode bookkeeping only. On chain this is a claim bitmap inside the
    * campaign datum, never a list of addresses.

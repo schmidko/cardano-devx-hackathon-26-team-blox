@@ -4,6 +4,7 @@ import { Alert, Button, Card, Progress, Space, Statistic, Tag, Typography } from
 import { useEffect, useMemo, useState } from 'react';
 import { getAdapter } from '@/lib/campaign-adapter';
 import {
+  formatUnits,
   campaignStatus,
   claimState,
   claimsLeft,
@@ -113,6 +114,21 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
 
   const endsIn = formatDuration(Date.parse(campaign.endsAt) - now);
 
+  // What is actually left in the vault, in the campaign's reward asset.
+  const rewardUnit =
+    campaign.reward.unit === 'lovelace'
+      ? 'lovelace'
+      : `${campaign.reward.policyId ?? ''}${campaign.reward.assetName ?? ''}`;
+  const remaining =
+    campaign.reward.unit === 'lovelace'
+      ? campaign.vaultAssets === undefined
+        ? undefined
+        : String(
+            campaign.vaultAssets.find((asset) => asset.unit === 'lovelace')?.quantity ??
+              '0',
+          )
+      : campaign.vaultAssets?.find((asset) => asset.unit === rewardUnit)?.quantity;
+
   return (
     <Card style={{ maxWidth: 620 }}>
       <Space direction="vertical" size={20} style={{ width: '100%' }}>
@@ -130,6 +146,13 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
           <Statistic title="Reward" value={formatReward(campaign.reward)} />
           <Statistic title="Claims left" value={claimsLeft(campaign)} suffix={`/ ${campaign.maxClaims}`} />
           <Statistic title={status === 'active' ? 'Ends in' : 'Window'} value={status === 'active' ? endsIn : status} />
+          {remaining !== undefined && (
+            <Statistic
+              title="Remaining in vault"
+              value={formatUnits(remaining, campaign.reward.unit === 'lovelace' ? 6 : (campaign.reward.decimals ?? 0))}
+              suffix={campaign.reward.symbol}
+            />
+          )}
         </Space>
 
         <div>

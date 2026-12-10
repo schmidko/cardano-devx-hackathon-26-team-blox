@@ -193,6 +193,7 @@ export interface WireCampaign {
   address: string;
   unit: string;
   lovelace: string;
+  assets?: Array<{ unit: string; quantity: string }>;
   datum: {
     creator: { kind: 'key' | 'script'; hash: string };
     reward: { kind: 'lovelace' } | { kind: 'token'; policy: string; name: string };
@@ -241,6 +242,8 @@ export function wireToCampaign(wire: WireCampaign, name?: string): Campaign {
           unit: 'asset' as const,
           amount: datum.perClaim,
           symbol: hexToText(datum.reward.name) || shorten(datum.reward.policy, 6, 4),
+          policyId: datum.reward.policy,
+          assetName: datum.reward.name,
         };
 
   return {
@@ -257,6 +260,7 @@ export function wireToCampaign(wire: WireCampaign, name?: string): Campaign {
     network: 'preprod',
     contractAddress: wire.address,
     closed: datum.closed,
+    vaultAssets: wire.assets,
   };
 }
 
@@ -360,6 +364,7 @@ export const chainAdapter: CampaignAdapter = {
         address: created.address,
         unit: `${created.policyId ?? ''}63616d706169676e`,
         lovelace: '0',
+        assets: [],
         datum: {
           creator: { kind: 'key', hash: '' },
           reward: { kind: 'lovelace' },
