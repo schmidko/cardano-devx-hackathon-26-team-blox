@@ -1,0 +1,300 @@
+/**
+ * Transaction builders for campaign vaults.
+ *
+ * Same shape as `contract.ts` (the gift-card bindings): a small class per
+ * contract, Mesh's intent-style `TxBuilder`, and UNSIGNED transactions returned
+ * as `BuiltTx` so the caller's wallet signs. No keys touch this module.
+ *
+ * Implemented today: create and claim (all conditions). Close, withdraw and
+ * update-root are the next increment.
+ */
+
+import {
+  applyParamsToScript,
+  BuiltTx,
+  guard,
+  IFetcher,
+  ISubmitter,
+  mint,
+  NetworkInput,
+  output,
+  referenceInput,
+  resolveScriptHash,
+  spend,
+  stringToHex,
+  validity,
+  TxBuilder,
+  TxWallet,
+  UTxO,
+} from "@meshsdk/core";
+
+import { bundledBlueprint } from "./blueprint.generated.js";
+import {
+  campaignActionData,
+  CAMPAIGN_NFT_NAME,
+  campaignDatumData,
+  campaignNftPolicy,
+  type CampaignAction,
+  type CampaignDatum,
+  type CampaignScripts,
+  type Hex,
+} from "./campaign.js";
+import {
+  findSettingsUtxo,
+  LANGUAGE_VERSION,
+  type Blueprint,
+  type SettingsRef,
+} from "./contract.js";
+
+export type CampaignProvider = IFetcher & ISubmitter;
+
+/**
+ * What the builders need from a wallet: anything Mesh can use as a payer plus
+ * the UTxO list to pick a one-shot seed from. Both `MeshWallet` (backend) and
+ * `BrowserWallet` (frontend) satisfy this.
+ */
+export type CampaignWallet = TxWallet & {
+  getUtxos: () => Promise<UTxO[] | null>;
+};
+
+/** Both compiled scripts of this contract, read from the bundled blueprint. */
+export function getCampaignValidators(): CampaignScripts {
+  const blueprint = bundledBlueprint as Blueprint | null;
+  if (blueprint === null) {
+    throw new Error(
+      "No blueprint was bundled into this build. Build the on-chain component " +
+        "(its `just build` writes ../blueprint/plutus.json), then run the " +
+        "off-chain `just build`.",
+    );
+  }
+  const codeOf = (title: string): string => {
+    const validator = blueprint.validators.find((entry) => entry.title === title);
+    if (validator === undefined) {
+      throw new Error(`The bundled blueprint has no validator "${title}".`);
+    }
+    return validator.compiledCode;
+  };
+  return {
+    campaign: codeOf("campaign.campaign.spend"),
+    campaignNft: codeOf("campaign_nft.campaign_nft.mint"),
+  };
+}
+
+/** Everything derived from a campaign's seed and parameters. */
+export interface CampaignScriptSet {
+  /** One-shot policy id derived from the seed UTxO. */
+  policyId: Hex;
+  /** The campaign vault address for these parameters. */
+  address: string;
+  campaignScript: string;
+  nftScript: string;
+  /** `policyId + stringToHex("campaign")` — the identity NFT unit. */
+  unit: Hex;
+  vaultReserve: bigint;
+}
+
+export interface CreateCampaignInput {
+  /** Full initial datum (empty `claimed`, `closed: false`). */
+  datum: CampaignDatum;
+  /** Lovelace locked into the vault, including the NFT's min-UTxO. */
+  lovelace: bigint;
+  /** Seed UTxO for the one-shot policy; defaults to the wallet's first UTxO. */
+  seed?: UTxO;
+  vaultReserve?: bigint;
+}
+
+export interface ClaimCampaignInput {
+  /** The campaign UTxO being spent. */
+  utxo: UTxO;
+  /** The datum that UTxO carries. */
+  datum: CampaignDatum;
+  /** The campaign's NFT policy id — part of the validator parameters. */
+  policyId: Hex;
+  action: CampaignAction;
+  /** Where the reward is paid. Must be controlled by a signer. */
+  payoutAddress: string;
+  vaultReserve?: bigint;
+}
+
+export interface CampaignContractInput {
+  provider: CampaignProvider;
+  network: NetworkInput;
+  wallet: CampaignWallet;
+  settings: SettingsRef;
+}
+
+export class CampaignContract {
+  private readonly provider: CampaignProvider;
+  private readonly builder: TxBuilder;
+  private readonly wallet: CampaignWallet;
+  private readonly settings: SettingsRef;
+  private readonly scripts: CampaignScripts;
+
+  constructor(input: CampaignContractInput) {
+    this.provider = input.provider;
+    this.wallet = input.wallet;
+    this.settings = input.settings;
+    this.builder = new TxBuilder({ network: input.network, provider: input.provider });
+    this.scripts = getCampaignValidators();
+  }
+
+  /** Apply the spending validator's parameters (pure). */
+  private campaignScriptFor(policyId: Hex, vaultReserve: bigint): string {
+    return applyParamsToScript(
+      this.scripts.campaign,
+      [
+        this.settings.policyId,
+        this.settings.tokenName,
+        policyId,
+        vaultReserve as unknown as string,
+      ],
+      "Mesh",
+    );
+  }
+
+  /** Pure derivation: policy id, vault address and applied scripts for a seed. */
+  scriptsFor(
+    seed: { txHash: string; outputIndex: number },
+    vaultReserve = 2_000_000n,
+  ): CampaignScriptSet {
+    const policyId = campaignNftPolicy(this.scripts, {
+      txHash: seed.txHash,
+      index: seed.outputIndex,
+    });
+    const campaignScript = this.campaignScriptFor(policyId, vaultReserve);
+
+    return {
+      policyId,
+      address: this.builder.scriptAddress({ code: campaignScript, version: LANGUAGE_VERSION }),
+      campaignScript,
+      nftScript: applyParamsToScript(
+        this.scripts.campaignNft,
+        [
+          { alternative: 0, fields: [seed.txHash, BigInt(seed.outputIndex)] },
+          CAMPAIGN_NFT_NAME,
+        ],
+        "Mesh",
+      ),
+      unit: `${policyId}${stringToHex(CAMPAIGN_NFT_NAME)}`,
+      vaultReserve,
+    };
+  }
+
+  /**
+   * Mint the campaign NFT and lock the reward in one transaction. Spending the
+   * seed UTxO here is what makes the policy one-shot.
+   */
+  createCampaign = async (
+    input: CreateCampaignInput,
+  ): Promise<{ built: BuiltTx; scripts: CampaignScriptSet }> => {
+    // Mesh's wallet union types `getUtxos` loosely (UTxO | string); we need the
+    // full UTxO, because the seed's tx hash and index parameterise the policy.
+    const walletUtxos =
+      ((await this.wallet.getUtxos()) as unknown as Array<UTxO | string> | null) ?? [];
+    const seed =
+      input.seed ?? walletUtxos.find((candidate): candidate is UTxO => typeof candidate !== "string");
+    if (seed === undefined) throw new Error("No UTxOs found in wallet");
+
+    const scripts = this.scriptsFor(
+      { txHash: seed.input.txHash, outputIndex: seed.input.outputIndex },
+      input.vaultReserve,
+    );
+    const policyId = resolveScriptHash(scripts.nftScript, LANGUAGE_VERSION);
+    if (policyId !== scripts.policyId) {
+      throw new Error(`NFT policy mismatch: ${policyId} !== ${scripts.policyId}`);
+    }
+
+    const built = await this.builder.build(
+      [
+        spend.pubKey({ utxo: seed, label: "seed" }),
+        mint.plutus({
+          script: { code: scripts.nftScript, version: LANGUAGE_VERSION },
+          redeemer: { data: { alternative: 0, fields: [] } },
+          assets: { [stringToHex(CAMPAIGN_NFT_NAME)]: 1n },
+        }),
+        output({
+          address: scripts.address,
+          value: { lovelace: input.lovelace, [scripts.unit]: 1n },
+          datum: { type: "inline", data: campaignDatumData(input.datum) },
+          label: "campaign",
+        }),
+      ],
+      { payer: this.wallet },
+    );
+
+    return { built, scripts };
+  }
+
+  /**
+   * Spend the campaign vault: pay one claim and continue the vault with the
+   * reduced value and the claimer appended to `claimed`. The Settings UTxO is a
+   * reference input, so a paused protocol fails script evaluation.
+   */
+  claimCampaign = async (input: ClaimCampaignInput): Promise<BuiltTx> => {
+    const settingsUtxo = await findSettingsUtxo(this.provider, this.settings);
+    if (settingsUtxo === undefined) {
+      throw new Error(
+        `Settings UTxO not found at ${this.settings.address}. Launch the Settings instance first.`,
+      );
+    }
+
+    const nft = input.utxo.output.amount.find((asset) => asset.unit !== "lovelace");
+    const lovelace = input.utxo.output.amount.find((asset) => asset.unit === "lovelace");
+    if (nft === undefined || lovelace === undefined) {
+      throw new Error("The given UTxO is not a campaign vault (missing NFT or lovelace).");
+    }
+
+    const continuation: CampaignDatum =
+      input.action.kind === "claim"
+        ? { ...input.datum, claimed: [...input.datum.claimed, input.action.claimer] }
+        : input.datum;
+
+    // The validator reads `txInfoSignatories` for the payout rule (and for the
+    // creator actions), and "now" from the lower validity bound — both have to be
+    // stated explicitly, the evaluator cannot infer them from the payer.
+    const signer =
+      input.action.kind === "claim"
+        ? input.action.claimer
+        : input.datum.creator.kind === "key"
+          ? input.datum.creator.hash
+          : undefined;
+
+    return this.builder.build(
+      [
+        spend.plutus({
+          utxo: input.utxo,
+          script: {
+            code: this.campaignScriptFor(input.policyId, input.vaultReserve ?? 2_000_000n),
+            version: LANGUAGE_VERSION,
+          },
+          redeemer: { data: campaignActionData(input.action) },
+          label: "campaign",
+        }),
+        output({
+          address: input.utxo.output.address,
+          value: {
+            lovelace: BigInt(lovelace.quantity) - input.datum.perClaim,
+            [nft.unit]: BigInt(nft.quantity),
+          },
+          datum: { type: "inline", data: campaignDatumData(continuation) },
+          label: "campaignContinuation",
+        }),
+        output({
+          address: input.payoutAddress,
+          value: { lovelace: input.datum.perClaim },
+          label: "payout",
+        }),
+        referenceInput({ utxo: settingsUtxo, label: "settings" }),
+        ...(signer === undefined ? [] : [guard.pubKey({ keyHash: signer, label: "signer" })]),
+        validity({ from: Date.now() - 30_000 }),
+      ],
+      { payer: this.wallet },
+    );
+  };
+
+  /** The campaign UTxO created by a transaction, if it is still unspent. */
+  getCampaignUtxo = async (txHash: string): Promise<UTxO | undefined> => {
+    const utxos = await this.provider.fetchUTxOs(txHash);
+    return utxos.find((utxo) => utxo.output.amount.some((asset) => asset.unit !== "lovelace"));
+  };
+}

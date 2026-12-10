@@ -7,5 +7,7 @@
 // environment variables, persisting the Settings deployment) live behind the
 // "cardano-devx-hackathon-26-team-blox-off-chain/node" subpath so they never reach a browser
 // bundle.
+export * from "./campaign.js";
+export * from "./campaign-tx.js";
 export * from "./contract.js";
 export * from "./settings.js";

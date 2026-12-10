@@ -264,6 +264,19 @@ the NFT or burns the NFT.
 - `frontend` — reads campaigns through a server route that calls
   `loadProviderEnv()` from `off-chain`; never holds a key in the browser.
 
+### What is already exercised
+
+- **Unit (Aiken, 42 checks):** every rule of `Claim` on mocked transactions, all
+  four conditions' encoders, the NFT policy's one-shot and no-burn behaviour, and
+  the Merkle proof edge cases.
+- **Unit (off-chain, 34 tests):** the Plutus-data encoding down to field order and
+  constructor alternatives, the Merkle tree (including odd leaf counts), and the
+  script/policy derivation.
+- **End to end on a Yaci devnet** (`campaign.integration.test.ts`): create a
+  campaign vault with its identity NFT, claim once under the allowlist condition
+  (vault value drops by exactly `per_claim`), and a second claim by the same key
+  is rejected by the script.
+
 ### Test plan (one test per invariant, minimum)
 
 `Claim` before `starts_at` · at `ends_at` · wrong pool · no certificate ·
