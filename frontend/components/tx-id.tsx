@@ -30,17 +30,17 @@ export function TxId({ txId }: { txId: string }) {
 
   return (
     <Space size={6} align="center" wrap={false}>
-      <Text type="secondary">Transaction id</Text>
+      <Text type="secondary">Transaction ID:</Text>
       <Tooltip title={txId}>
         <Text code style={{ whiteSpace: 'nowrap' }}>
           {shorten(txId, 10, 8)}
         </Text>
       </Tooltip>
-      <Tooltip title={copied ? 'Copied' : 'Copy transaction id'}>
+      <Tooltip title={copied ? 'Copied' : 'Copy transaction ID'}>
         <Button
           size="small"
           type="text"
-          aria-label="Copy transaction id"
+          aria-label="Copy transaction ID"
           icon={copied ? <CheckOutlined /> : <CopyOutlined />}
           onClick={() => void copy()}
         />
