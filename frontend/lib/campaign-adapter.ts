@@ -334,9 +334,16 @@ export const chainAdapter: CampaignAdapter = {
               ? { kind: 'drep', drepId: draft.condition.drepId }
               : draft.condition.kind === 'allowlist'
                 ? { kind: 'allowlist', root: draft.condition.root }
-                : draft.condition.kind === 'open'
-                  ? { kind: 'open' }
-                  : { kind: 'allowlist' },
+                : draft.condition.kind === 'token'
+                  ? {
+                      kind: 'token',
+                      policy: draft.condition.policyId,
+                      name: draft.condition.assetName,
+                      minAmount: draft.condition.minAmount,
+                    }
+                  : draft.condition.kind === 'open'
+                    ? { kind: 'open' }
+                    : { kind: 'allowlist' },
         payer: { changeAddress: payer.changeAddress },
       }),
     });
@@ -387,9 +394,16 @@ export const chainAdapter: CampaignAdapter = {
               ? { kind: 'pool', poolId: draft.condition.poolId }
               : draft.condition.kind === 'drep'
                 ? { kind: 'drep', drep: { kind: 'key', hash: draft.condition.drepId } }
-                : draft.condition.kind === 'open'
-                  ? { kind: 'open' }
-                  : { kind: 'allowlist' },
+                : draft.condition.kind === 'token'
+                  ? {
+                      kind: 'token',
+                      policy: draft.condition.policyId,
+                      name: draft.condition.assetName,
+                      minAmount: draft.condition.minAmount,
+                    }
+                  : draft.condition.kind === 'open'
+                    ? { kind: 'open' }
+                    : { kind: 'allowlist' },
           root: '',
         },
       },

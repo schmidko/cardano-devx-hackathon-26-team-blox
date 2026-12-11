@@ -521,6 +521,12 @@ const test_pool: ByteArray =
 
 const vault_ada: Int = 10_000_000
 
+/// A token the claimant holds in a wallet — unrelated to the campaign NFT.
+const test_token_policy: PolicyId =
+  #"77777777777777777777777777777777777777777777777777777777"
+
+const test_token_name: AssetName = #"484f4c44"
+
 const test_reserve: Int = 2_000_000
 
 fn vault_address() -> Address {
@@ -609,6 +615,53 @@ fn claim_tx(
     certificates,
     extra_signatories: [test_claimer],
     validity_range: interval.between(now, now + 100),
+  }
+}
+
+/// A UTxO that belongs to the claimant and holds `amount` of the requirement token.
+fn holding_input(amount: Int) -> Input {
+  Input {
+    output_reference: mock_output_reference(7),
+    output: Output {
+      address: address.from_verification_key(test_claimer),
+      value: add(from_lovelace(3_000_000), test_token_policy, test_token_name, amount),
+      datum: NoDatum,
+      reference_script: None,
+    },
+  }
+}
+
+fn token_holding_datum(min_amount: Int) -> CampaignDatum {
+  base_datum(
+    HoldToken {
+      policy: test_token_policy,
+      name: test_token_name,
+      min_amount,
+    },
+  )
+}
+
+/// A claim whose inputs include the claimant's token UTxO.
+fn token_claim_tx(min_amount: Int, held: Int) -> Transaction {
+  let base =
+    claim_tx(
+      token_holding_datum(min_amount),
+      1500,
+      nft_value(8_000_000),
+      [],
+      nft_value(vault_ada),
+    )
+  Transaction { ..base, inputs: list.concat(base.inputs, [holding_input(held)]) }
+}
+
+fn drep_datum(drep: ByteArray) -> CampaignDatum {
+  base_datum(DelegateToDRep { drep: VerificationKey(drep) })
+}
+
+fn vote_certificate(drep: ByteArray) -> Certificate {
+  DelegateCredential {
+    credential: VerificationKey(test_claimer),
+    delegate: DelegateVote { delegate_representative: Registered(VerificationKey(drep)) },
   }
 }
 
@@ -742,6 +795,56 @@ test success_open_claim_ignores_a_root() {
     mock_output_reference(0),
     tx,
   )
+}
+
+test success_claim_with_token_holding() {
+  token_claim_tx(5_000, 5_000)
+    |> with_settings(False)
+    |> run_claim
+}
+
+test success_token_holding_above_the_minimum() {
+  token_claim_tx(5_000, 12_345)
+    |> with_settings(False)
+    |> run_claim
+}
+
+test fail_when_token_balance_is_below_the_minimum() fail {
+  token_claim_tx(5_000, 4_999)
+    |> with_settings(False)
+    |> run_claim
+}
+
+test fail_when_the_token_utxo_stays_in_the_wallet() fail {
+  // Same holder, but the transaction does not consume the token UTxO: a claim
+  // must prove holding *in this transaction*, not from a snapshot.
+  claim_tx(token_holding_datum(5_000), 1500, nft_value(8_000_000), [], nft_value(vault_ada))
+    |> with_settings(False)
+    |> run_claim
+}
+
+test success_claim_with_drep_delegation() {
+  claim_tx(
+    drep_datum(test_other_claimer),
+    1500,
+    nft_value(8_000_000),
+    [vote_certificate(test_other_claimer)],
+    nft_value(vault_ada),
+  )
+    |> with_settings(False)
+    |> run_claim
+}
+
+test fail_with_wrong_drep() fail {
+  claim_tx(
+    drep_datum(test_other_claimer),
+    1500,
+    nft_value(8_000_000),
+    [vote_certificate(test_pool)],
+    nft_value(vault_ada),
+  )
+    |> with_settings(False)
+    |> run_claim
 }
 
 test success_allowlist_claim() {

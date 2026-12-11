@@ -139,6 +139,12 @@ export interface ClaimCampaignInput {
    * payout goes to the payer's *payment* key — pass both.
    */
   signers?: string[];
+  /**
+   * Wallet UTxOs the transaction must consume. A token-holding claim needs the
+   * UTxO with the requirement token among its inputs — the validator reads
+   * `txInfoInputs`, so selecting it for fees by luck is not enough.
+   */
+  extraInputs?: UTxO[];
   /** Where the reward is paid. Must be controlled by a signer. */
   payoutAddress: string;
   vaultReserve?: bigint;
@@ -389,6 +395,7 @@ export class CampaignContract {
           label: "campaignContinuation",
         }),
         ...payouts,
+        ...(input.extraInputs ?? []).map((utxo) => spend.pubKey({ utxo, label: "holding" })),
         referenceInput({ utxo: settingsUtxo, label: "settings" }),
         ...this.delegationIntents(input.delegation),
         ...signers.map((keyHash) => guard.pubKey({ keyHash, label: "signer" })),
@@ -540,7 +547,12 @@ export class CampaignContract {
         : [certificate.stakeDelegation({ stake, pool: delegation.poolId })];
     }
     if (delegation.drep !== undefined) {
-      return [certificate.voteDelegation({ stake, drep: delegation.drep })];
+      // The campaign stores the DRep as a credential (a 28-byte key hash), while
+      // Mesh also accepts a bech32 DRep id; pass whichever we were given.
+      const drep = /^[0-9a-f]{56}$/i.test(delegation.drep)
+        ? { type: "KEY" as const, value: delegation.drep }
+        : delegation.drep;
+      return [certificate.voteDelegation({ stake, drep })];
     }
     return [];
   }

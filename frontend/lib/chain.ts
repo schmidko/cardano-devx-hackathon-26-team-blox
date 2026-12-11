@@ -48,6 +48,14 @@ import { loadWhitelist } from './whitelist-store';
 const VAULT_RESERVE = 2_000_000n;
 
 /**
+ * Extra lovelace a token campaign must lock. The vault always keeps its NFT plus
+ * whatever reward is left, and a token-bearing output has a higher min-UTxO than
+ * the bare 2 ADA reserve — without this headroom the continuation output is
+ * rejected before the script even runs.
+ */
+const TOKEN_VAULT_HEADROOM = 3_000_000n;
+
+/**
  * What the API route sends to the browser: the same campaign, with every bigint
  * as a decimal string so `JSON.stringify` can carry it.
  */
@@ -163,7 +171,14 @@ export async function readCampaign(address: string): Promise<ChainCampaign | nul
   const utxos = await fetcher.fetchAddressUTxOs(address);
 
   for (const utxo of utxos) {
-    const nft = utxo.output.amount.find((asset) => asset.unit !== 'lovelace');
+    // A token-reward vault holds the reward token next to its identity NFT, and
+    // the amount list is not ordered by kind: pick the NFT by its shape (asset
+    // name `campaign`, quantity 1), never "the first non-lovelace asset" — that
+    // would feed the reward token's policy into the script derivation.
+    const nonLovelace = utxo.output.amount.filter((asset) => asset.unit !== 'lovelace');
+    const nft =
+      nonLovelace.find((asset) => asset.unit.endsWith('63616d706169676e') && asset.quantity === '1') ??
+      nonLovelace[0];
     const lovelace = utxo.output.amount.find((asset) => asset.unit === 'lovelace');
     if (nft === undefined || lovelace === undefined) continue;
     if (utxo.output.plutusData === undefined) continue;
@@ -267,6 +282,25 @@ export async function buildClaimTx(input: ClaimBuildInput): Promise<{ tx: string
     action = { ...action, proof: membership.proof, index: membership.index };
   }
 
+  // A token-holding campaign checks `txInfoInputs`: the transaction has to spend
+  // a UTxO of the claimant that carries enough of the token, so pull those in
+  // explicitly instead of hoping the fee selection picks them.
+  let extraInputs: unknown[] = [];
+  if (campaign.datum.condition.kind === 'token' && action.kind === 'claim') {
+    const required = campaign.datum.condition;
+    const unit = `${required.policy}${required.name}`;
+    const holding = (utxos as Array<{ output: { amount: Array<{ unit: string; quantity: string }> } }>).filter(
+      (utxo) => {
+        const asset = utxo.output.amount.find((candidate) => candidate.unit === unit);
+        return asset !== undefined && BigInt(asset.quantity) >= required.minAmount;
+      },
+    );
+    if (holding.length === 0) {
+      throw new Error('This wallet does not hold the token this campaign requires.');
+    }
+    extraInputs = holding;
+  }
+
   const built = await contract.claimCampaign({
     utxo: campaign.utxo,
     datum: campaign.datum,
@@ -275,6 +309,7 @@ export async function buildClaimTx(input: ClaimBuildInput): Promise<{ tx: string
     payoutAddress: input.payoutAddress,
     delegation: input.delegation,
     signers: input.signers,
+    extraInputs: extraInputs as never[],
     vaultReserve: input.vaultReserve,
   });
 
@@ -334,6 +369,7 @@ export interface CreateCampaignInput {
   condition:
     | { kind: 'pool'; poolId: string }
     | { kind: 'drep'; drepId: string }
+    | { kind: 'token'; policy: string; name: string; minAmount: string }
     | { kind: 'allowlist'; root?: string }
     | { kind: 'open' };
   /** Who pays and gets the change; also the campaign's creator. */
@@ -385,9 +421,16 @@ export async function createCampaignTx(input: CreateCampaignInput): Promise<Crea
       ? { kind: 'pool' as const, poolId: input.condition.poolId }
       : input.condition.kind === 'drep'
         ? { kind: 'drep' as const, drep: { kind: 'key' as const, hash: input.condition.drepId } }
-        : input.condition.kind === 'open'
-          ? { kind: 'open' as const }
-          : { kind: 'allowlist' as const };
+        : input.condition.kind === 'token'
+          ? {
+              kind: 'token' as const,
+              policy: input.condition.policy,
+              name: input.condition.name,
+              minAmount: BigInt(input.condition.minAmount),
+            }
+          : input.condition.kind === 'open'
+            ? { kind: 'open' as const }
+            : { kind: 'allowlist' as const };
 
   const root =
     input.condition.kind === 'allowlist'
@@ -422,7 +465,8 @@ export async function createCampaignTx(input: CreateCampaignInput): Promise<Crea
   // A lovelace campaign funds its own claims; a token campaign funds them with
   // the token and only needs lovelace for the NFT's min-UTxO plus the reserve.
   const total = perClaim * BigInt(input.maxClaims);
-  const lovelace = reward.kind === 'lovelace' ? total + reserve : reserve;
+  const lovelace =
+    reward.kind === 'lovelace' ? total + reserve : reserve + TOKEN_VAULT_HEADROOM;
   const assets =
     reward.kind === 'token' ? { [`${reward.policy}${reward.name}`]: total } : undefined;
   const created = await contract.createCampaign({ datum, lovelace, assets, vaultReserve: reserve });

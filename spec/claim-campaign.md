@@ -293,3 +293,25 @@ continuation value off by one lovelace · missing NFT in continuation ·
 `HoldToken` with insufficient balance · allowlist proof for a different key ·
 `Close` by non-creator · `WithdrawRemaining` before `ends_at` ·
 `UpdateRoot` after `starts_at` · Merkle proof tampering (leaf, index, depth).
+
+
+## Requirement coverage
+
+What each condition has actually been exercised against. "Unit" means the Aiken
+tests in `on-chain/validators/campaign.ak`; "E2E" means a real transaction on the
+Yaci devnet.
+
+Which E2E runs are automated: pool, close and withdraw are in
+`off-chain/src/campaign.integration.test.ts` (`just test`). Open, whitelist and
+token holding were exercised through the app's own HTTP routes
+(`/api/campaign/create`, `/api/campaign/claim`) against the devnet; they are not
+part of the automated suite yet, because each needs a minted token or a stored
+whitelist first.
+
+| Condition | Unit | E2E on devnet | Notes |
+|---|---|---|---|
+| `Anyone` (open) | positive + leftover root ignored | create + claim, vault drops | no proof at all |
+| `DelegateToPool` | positive, wrong pool, no certificate | create + claim with a delegation certificate to the devnet's registered pool | ledger needs a registered pool |
+| `AllowList` | positive, wrong root, missing/extra sibling, wrong index | create with 2 addresses + claim with the server-built proof; non-member rejected | needs the list in `data/whitelists/` |
+| `HoldToken` | at minimum, above minimum, below minimum, token UTxO not consumed | create + claim with the token UTxO pulled into the transaction | claim must spend the holding UTxO, not rely on fee selection |
+| `DelegateToDRep` | positive + wrong DRep | **not yet** | the ledger rejects an unregistered DRep (`DelegateeDRepNotRegisteredDELEG`); the devnet provider does not expose the protocol params needed to register one, so this stays a unit-tested path |

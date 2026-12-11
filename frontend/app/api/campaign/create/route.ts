@@ -16,7 +16,15 @@ export async function POST(request: Request) {
       maxClaims?: number;
       startsAt?: string;
       endsAt?: string;
-      condition?: { kind: string; poolId?: string; drepId?: string; root?: string };
+      condition?: {
+        kind: string;
+        poolId?: string;
+        drepId?: string;
+        root?: string;
+        policy?: string;
+        name?: string;
+        minAmount?: string;
+      };
       reward?: { kind: string; policy?: string; name?: string };
       payer?: { changeAddress?: string; utxos?: unknown[] };
     };
@@ -40,9 +48,16 @@ export async function POST(request: Request) {
         ? { kind: 'pool' as const, poolId: body.condition.poolId }
         : body.condition.kind === 'drep' && body.condition.drepId
           ? { kind: 'drep' as const, drepId: body.condition.drepId }
-          : body.condition.kind === 'open'
-            ? { kind: 'open' as const }
-            : { kind: 'allowlist' as const, root: body.condition.root };
+          : body.condition.kind === 'token' && body.condition.policy && body.condition.name
+            ? {
+                kind: 'token' as const,
+                policy: body.condition.policy,
+                name: body.condition.name,
+                minAmount: body.condition.minAmount ?? '0',
+              }
+            : body.condition.kind === 'open'
+              ? { kind: 'open' as const }
+              : { kind: 'allowlist' as const, root: body.condition.root };
 
     const reward =
       body.reward?.kind === 'token' && body.reward.policy && body.reward.name
