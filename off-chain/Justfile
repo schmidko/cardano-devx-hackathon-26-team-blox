@@ -21,8 +21,9 @@ _install:
 
 # Build the importable library into dist/ (JS + type declarations).
 # Create a funded address on the running devnet (a second party for transfers).
-devnet-address: _install
-    @node scripts/new-devnet-address.mjs
+# Usage: just -f off-chain/Justfile devnet-address [ada]
+devnet-address ada="1000": _install
+    @node scripts/new-devnet-address.mjs {{ada}}
 
 # Create one campaign on the running devnet and print its claim URL (manual demo).
 demo-campaign: _install

@@ -44,6 +44,11 @@ just test     # Build the blueprint, then run every component's tests in order
 just clean    # Remove build artifacts
 ```
 
+If you reach for `make` first, a root `Makefile` forwards to the same recipes:
+`make help`, `make address`, `make dev`, `make devnet`, `make build`,
+`make test`, `make clean`. It finds `just` on `PATH` and falls back to a local
+copy, so both entry points behave identically.
+
 ## Development
 
 `build`, `test`, and `clean` run from the top level. Some components also expose a long-running `dev` — a watch mode, a local devnet, or a REPL. Not every component has one (it's optional), so check with `just -f <dir>/Justfile --list` and run it directly, e.g. `just -f <dir>/Justfile dev`.
