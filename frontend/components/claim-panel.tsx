@@ -16,6 +16,7 @@ import {
   type Campaign,
   type CampaignStatus,
 } from '@/lib/domain';
+import { TxId } from './tx-id';
 import { useWallet } from './wallet-context';
 
 const { Text, Title } = Typography;
@@ -160,14 +161,7 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
             type="success"
             showIcon
             message={notice.text}
-            description={
-              <Space size={6} wrap>
-                <Text type="secondary">Transaction id</Text>
-                <Text code copyable={{ text: notice.txId }}>
-                  {notice.txId}
-                </Text>
-              </Space>
-            }
+            description={<TxId txId={notice.txId} />}
           />
         )}
         {error && <Alert type="error" showIcon message={error} />}

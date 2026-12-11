@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { formatUnits, toRawUnits } from '@/lib/domain';
 import { getTokenAdapter } from '@/lib/token-adapter';
+import { TxId } from './tx-id';
 import { useWallet } from './wallet-context';
 import { formatSupply, isLikelyPaymentAddress, type Token } from '@/lib/token';
 
@@ -71,14 +72,7 @@ export function SendForm({ token, onSent }: { token: Token; onSent?: (balance: s
             type="success"
             showIcon
             message={notice.text}
-            description={
-              <Space size={6} wrap>
-                <Text type="secondary">Transaction id</Text>
-                <Text code copyable={{ text: notice.txId }}>
-                  {notice.txId}
-                </Text>
-              </Space>
-            }
+            description={<TxId txId={notice.txId} />}
           />
         )}
         {error && <Alert type="error" showIcon message={error} />}
