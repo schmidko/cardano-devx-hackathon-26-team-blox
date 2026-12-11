@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, Button, Card, Form, Input, InputNumber, Space, Typography } from 'antd';
+import { Alert, Button, Card, Col, Form, Input, InputNumber, Row, Space, Typography } from 'antd';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toRawUnits } from '@/lib/domain';
@@ -67,33 +67,47 @@ export function TokenForm() {
         onFinish={submit}
         requiredMark="optional"
       >
-        <Form.Item name="name" label="Token name" rules={[{ required: true, min: 3 }]}>
-          <Input placeholder="Pool Blox" maxLength={64} />
-        </Form.Item>
+        {/* Name and ticker belong together; supply and decimals are the pair that
+            defines the raw unit, so each pair shares a row. */}
+        <Row gutter={16}>
+          <Col xs={24} sm={14}>
+            <Form.Item name="name" label="Token name" rules={[{ required: true, min: 3 }]}>
+              <Input placeholder="Pool Blox" maxLength={64} />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={10}>
+            <Form.Item
+              name="symbol"
+              label="Ticker"
+              rules={[{ required: true, message: 'Ticker is required' }]}
+              extra="1–9 characters, uppercased automatically."
+            >
+              <Input placeholder="BLOX" maxLength={9} />
+            </Form.Item>
+          </Col>
+        </Row>
 
-        <Space size={12} style={{ display: 'flex' }} align="start">
-          <Form.Item
-            name="symbol"
-            label="Ticker"
-            rules={[{ required: true, message: 'Ticker is required' }]}
-            style={{ flex: 1 }}
-            extra="1–9 characters, letters and digits, starts with a letter. Uppercased automatically."
-          >
-            <Input placeholder="BLOX" maxLength={9} />
-          </Form.Item>
-          <Form.Item name="decimals" label="Decimals" style={{ minWidth: 140 }}>
-            <InputNumber min={0} max={19} style={{ width: '100%' }} />
-          </Form.Item>
-        </Space>
-
-        <Form.Item
-          name="supply"
-          label="Total supply"
-          rules={[{ required: true, message: 'Supply is required' }]}
-          extra={`Raw units on chain: amount × 10^${decimals}. The supply is minted once and cannot change.`}
-        >
-          <Input placeholder="1000000" inputMode="decimal" />
-        </Form.Item>
+        <Row gutter={16}>
+          <Col xs={24} sm={14}>
+            <Form.Item
+              name="supply"
+              label="Total supply"
+              rules={[{ required: true, message: 'Supply is required' }]}
+              extra={`Raw units on chain: amount × 10^${decimals}.`}
+            >
+              <Input placeholder="1000000" inputMode="decimal" />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={10}>
+            <Form.Item
+              name="decimals"
+              label="Decimals"
+              extra="Digits after the decimal point."
+            >
+              <InputNumber min={0} max={19} style={{ width: '100%' }} />
+            </Form.Item>
+          </Col>
+        </Row>
 
         <Form.Item name="description" label="Description" style={{ marginBottom: 12 }}>
           <Input.TextArea rows={2} maxLength={280} placeholder="What is this token for?" />
