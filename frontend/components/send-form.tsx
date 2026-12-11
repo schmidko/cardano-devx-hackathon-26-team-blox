@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { formatUnits, toRawUnits } from '@/lib/domain';
 import { getTokenAdapter } from '@/lib/token-adapter';
+import { useWallet } from './wallet-context';
 import { formatSupply, isLikelyPaymentAddress, type Token } from '@/lib/token';
 
 const { Text } = Typography;
@@ -26,6 +27,7 @@ export function SendForm({ token, onSent }: { token: Token; onSent?: (balance: s
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const { session } = useWallet();
 
   const submit = async (values: FormValues) => {
     setSending(true);
@@ -43,6 +45,9 @@ export function SendForm({ token, onSent }: { token: Token; onSent?: (balance: s
         tokenId: token.id,
         recipient: values.recipient.trim(),
         amount: raw,
+      }, {
+        walletKey: session?.key,
+        address: session?.address,
       });
       const nextBalance = (BigInt(balance) - BigInt(raw)).toString();
       setBalance(nextBalance);
@@ -81,10 +86,12 @@ export function SendForm({ token, onSent }: { token: Token; onSent?: (balance: s
             rules={[{ required: true, message: 'Amount is required' }]}
             extra={`Balance: ${formatUnits(balance, token.decimals)} ${token.symbol}. The network fee is paid by your wallet.`}
           >
+            {/* `suffix` instead of the deprecated `addonAfter`: it keeps the Form
+                binding on the Input itself and still puts the Max button inside. */}
             <Input
               placeholder="100"
               inputMode="decimal"
-              addonAfter={
+              suffix={
                 <Button
                   type="link"
                   size="small"

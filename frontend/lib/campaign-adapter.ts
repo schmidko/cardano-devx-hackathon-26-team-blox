@@ -1,7 +1,7 @@
 import type { Campaign, CampaignDraft } from './domain';
 import { shorten } from './domain';
 import { addToRegistry, loadRegistry } from './campaign-registry';
-import { enableWallet } from './wallet';
+import { complete, completeResponse, resolvePayer } from './payer';
 /**
  * Key hashes are needed only when a transaction is built, so Mesh is imported on
  * demand: a static import would pull the whole SDK into every page's first load.
@@ -274,54 +274,6 @@ export function wireToCampaign(wire: WireCampaign, name?: string): Campaign {
   };
 }
 
-/**
- * Who pays and signs: the browser wallet, or — in the local devnet demo — the
- * server's own wallet. `local` responses already carry the submitted hash.
- */
-async function resolvePayer(walletKey: string | undefined, address?: string) {
-  if (walletKey === 'local') {
-    if (address === undefined) throw new Error('Local signer needs the devnet address.');
-    return { changeAddress: address, local: true as const };
-  }
-  if (walletKey === undefined) throw new Error('Connect a wallet first.');
-  const wallet = await enableWallet(walletKey);
-  return { changeAddress: await wallet.getChangeAddress(), wallet, local: false as const };
-}
-
-/** Sign with the browser wallet and submit, or use the server's local signature. */
-type BuildResult = { tx?: string; txHash?: string; locallySigned?: boolean; error?: string };
-
-async function finish(
-  payer: Awaited<ReturnType<typeof resolvePayer>>,
-  response: Response,
-): Promise<string> {
-  return complete(payer, response.ok, (await response.json()) as BuildResult);
-}
-
-async function complete(
-  payer: Awaited<ReturnType<typeof resolvePayer>>,
-  ok: boolean,
-  body: BuildResult,
-): Promise<string> {
-  if (!ok) throw new Error(body.error ?? 'The transaction could not be built.');
-
-  if (body.locallySigned === true && body.txHash !== undefined) return body.txHash;
-  if (payer.local) throw new Error('The local signer did not sign the transaction.');
-  if (body.tx === undefined) throw new Error('The server returned no transaction.');
-
-  const signed = await payer.wallet.signTx(body.tx, true);
-  const submitResponse = await fetch('/api/campaign/submit', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ tx: signed }),
-  });
-  const submitted = (await submitResponse.json()) as { txHash?: string; error?: string };
-  if (!submitResponse.ok || submitted.txHash === undefined) {
-    throw new Error(submitted.error ?? 'The transaction was rejected.');
-  }
-  return submitted.txHash;
-}
-
 async function fetchCampaign(address: string, name?: string): Promise<Campaign> {
   const response = await fetch(`/api/campaign?address=${encodeURIComponent(address)}`);
   const body = (await response.json()) as WireCampaign | { error?: string };
@@ -450,7 +402,7 @@ export const chainAdapter: CampaignAdapter = {
     const condition = campaign.condition;
 
     if (condition.kind === 'pool' || condition.kind === 'drep') {
-      if (payer.local) {
+      if (payer.local || payer.wallet === undefined) {
         throw new Error('Delegation campaigns need a real wallet: the local signer holds no stake key.');
       }
       const rewardAddresses = await payer.wallet.getRewardAddresses();
@@ -477,7 +429,7 @@ export const chainAdapter: CampaignAdapter = {
       }),
     });
 
-    return { txId: await finish(payer, response) };
+    return { txId: await completeResponse(payer, response) };
   },
 
   async close(id, options) {
@@ -513,7 +465,7 @@ async function creatorAction(
     }),
   });
 
-  return finish(payer, response);
+  return completeResponse(payer, response);
 }
 
 export function adapterMode(): 'demo' | 'chain' {

@@ -26,6 +26,7 @@ import {
   deserializeDatum,
   guard as guardIntent,
   mint,
+  output,
   validity,
   resolveNativeScriptHash,
   resolveNativeScriptHex,
@@ -474,6 +475,55 @@ export async function readBalance(address: string): Promise<{
       quantity: quantity.toString(),
     })),
   };
+}
+
+export interface SendTokenInput {
+  /** Policy id + asset name of the token to move. */
+  unit: string;
+  recipient: string;
+  /** Raw units (already scaled by the token's decimals). */
+  quantity: string;
+  payer: { changeAddress: string; utxos?: unknown[] };
+}
+
+/**
+ * Build the unsigned transfer: one output carrying the tokens plus the min-UTxO
+ * in lovelace, the rest returns to the sender as change.
+ */
+export async function buildTokenSendTx(input: SendTokenInput): Promise<{ tx: string; txHash: string }> {
+  const { provider: fetcher } = provider();
+  const env = loadProviderEnv();
+  if (!env.ok) throw new Error(`Chain is not configured: ${env.missing.join('; ')}`);
+
+  const quantity = BigInt(input.quantity);
+  if (quantity <= 0n) throw new Error('The amount must be positive.');
+
+  const network = await resolveNetwork(
+    {
+      network: env.env.network,
+      networkId: env.env.networkId,
+      provider: env.env.provider,
+      mnemonic: [],
+    },
+    fetcher,
+  );
+  const utxos = input.payer.utxos ?? (await fetcher.fetchAddressUTxOs(input.payer.changeAddress));
+  const builder = new TxBuilder({ network, provider: fetcher });
+
+  // 2 ADA covers the min-UTxO of a token-bearing output on every network.
+  const built = await builder.build(
+    [
+      output({
+        address: input.recipient,
+        value: { lovelace: 2_000_000n, [input.unit]: quantity },
+        label: 'recipient',
+      }),
+      guardIntent.pubKey({ address: input.payer.changeAddress }),
+    ],
+    { payer: { changeAddress: input.payer.changeAddress, utxos: utxos as never } },
+  );
+
+  return { tx: built.tx, txHash: built.txHash };
 }
 
 /** Submit a transaction the browser signed. */

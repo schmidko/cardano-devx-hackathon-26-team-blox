@@ -1,6 +1,7 @@
 import type { StorageLike } from './campaign-adapter';
 import { addTokenToRegistry, loadTokenRegistry, type TokenRegistryEntry } from './token-registry';
 import { enableWallet } from './wallet';
+import { completeResponse, resolvePayer } from './payer';
 import type { Token, TokenDraft } from './token';
 import { isLikelyPaymentAddress, normalizeSymbol } from './token';
 
@@ -24,7 +25,10 @@ export interface TokenAdapter {
     draft: TokenDraft,
     options?: { walletKey?: string; address?: string },
   ): Promise<Token>;
-  send(input: SendInput): Promise<{ txId: string }>;
+  send(
+    input: SendInput,
+    options?: { walletKey?: string; address?: string },
+  ): Promise<{ txId: string }>;
 }
 
 /**
@@ -218,8 +222,21 @@ export const chainTokenAdapter: TokenAdapter = {
     return toToken(entry);
   },
 
-  async send() {
-    throw new Error('Sending from the UI is not wired for chain mode yet.');
+  async send(input, options) {
+    const payer = await resolvePayer(options?.walletKey, options?.address);
+
+    const response = await fetch('/api/token/send', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        unit: input.tokenId,
+        recipient: input.recipient,
+        quantity: input.amount,
+        payer: { changeAddress: payer.changeAddress },
+      }),
+    });
+
+    return { txId: await completeResponse(payer, response) };
   },
 };
 
