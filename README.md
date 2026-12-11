@@ -16,6 +16,26 @@ cardano-devx-hackathon-26-team-blox/
 └── README.md
 ```
 
+## Prerequisites
+
+| Tool | Version used | Install |
+|---|---|---|
+| `just` | 1.59 | `brew install just`, or `cargo install just` |
+| Node.js | 24 (22+ works) | `brew install node` |
+| Aiken | 1.1.24 | `curl -sSfL https://install.aiken-lang.org \| bash` |
+
+`just` is the entry point for every task below. If your shell cannot find it,
+either install it as above or call a local copy with its path — the project
+itself ships no binaries.
+
+```bash
+just --version   # must print something
+```
+
+Yaci DevKit (the local devnet) is optional: `just test` skips those tests when the
+CLI is missing, and the devnet recipes need it installed
+([devkit.yaci.xyz](https://devkit.yaci.xyz)).
+
 ## Quick Start
 
 ```bash
