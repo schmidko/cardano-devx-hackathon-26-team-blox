@@ -40,17 +40,46 @@ interface Cip30Wallet {
 
 type CardanoWindow = Window & { cardano?: Record<string, Cip30Wallet | undefined> };
 
-/** Wallets injected into the page, in the order the browser exposes them. */
+/**
+ * Wallets that inject a `window.cardano` entry without being Cardano wallets.
+ * Midnight wallets (1AM and friends) do this, and some register under several
+ * keys, which is why the list showed the same wallet twice.
+ */
+const NOT_A_CARDANO_WALLET = [/1am/i, /midnight/i];
+
+/** `Lace` / `lace ` / `Lace-Wallet` all count as the same wallet. */
+function fingerprint(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+/**
+ * Wallets injected into the page: CIP-30 entries only, one per wallet.
+ *
+ * The filter is intentionally about *identity*, not about trusting the page: a
+ * duplicate entry would let a user connect to the same wallet twice, and a
+ * Midnight wallet's entry cannot sign Cardano transactions at all.
+ */
 export function detectWallets(): WalletInfo[] {
   if (typeof window === 'undefined') return [];
   const injected = (window as CardanoWindow).cardano ?? {};
-  return Object.entries(injected)
-    .filter(([, wallet]) => wallet && typeof wallet.enable === 'function')
-    .map(([key, wallet]) => ({
-      key,
-      name: wallet?.name?.trim() || key,
-      icon: wallet?.icon,
-    }));
+  const seen = new Set<string>();
+  const wallets: WalletInfo[] = [];
+
+  for (const [key, wallet] of Object.entries(injected)) {
+    if (!wallet || typeof wallet.enable !== 'function') continue;
+
+    const name = wallet.name?.trim() || key;
+    const identity = `${key} ${name}`;
+    if (NOT_A_CARDANO_WALLET.some((pattern) => pattern.test(identity))) continue;
+
+    const id = fingerprint(name);
+    if (seen.has(id)) continue;
+    seen.add(id);
+
+    wallets.push({ key, name, icon: wallet.icon });
+  }
+
+  return wallets;
 }
 
 /**
