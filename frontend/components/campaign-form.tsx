@@ -42,32 +42,32 @@ const REQUIREMENTS: Array<{
   {
     value: 'pool',
     label: 'Pool delegation',
-    summary: 'the claim must delegate to your pool',
-    hint: 'The claiming transaction has to contain a delegation certificate to your pool. The claimant keeps the delegation afterwards — that is the whole point of the reward. No snapshot, no list of delegators to maintain.',
+    summary: 'the claiming wallet delegates to your pool',
+    hint: 'The claiming wallet has to include a delegation certificate to your pool in the transaction. It keeps the delegation afterwards — that is the point of the reward. No snapshot, no delegator list to maintain.',
   },
   {
     value: 'drep',
     label: 'DRep delegation',
-    summary: 'the claim must delegate its vote to your DRep',
-    hint: 'Same mechanism as pool delegation, for governance: the claim must contain a vote-delegation certificate to your DRep. The DRep has to be registered on the network.',
+    summary: 'the claiming wallet delegates its vote to your DRep',
+    hint: 'Same mechanism as pool delegation, for governance: the claiming wallet includes a vote-delegation certificate to your DRep. The DRep has to be registered on the network.',
   },
   {
     value: 'token',
     label: 'Token holding',
-    summary: 'the claim must spend a UTxO holding your token',
-    hint: 'The claiming transaction must consume a UTxO of the claimant that holds at least the given amount of your token. Balance is checked at claim time, not from a snapshot — selling before claiming makes you ineligible.',
+    summary: 'the claiming wallet holds your token',
+    hint: 'The claiming wallet spends an output that carries at least the given amount of your token. The balance is checked at claim time, not from a snapshot — selling before claiming makes a wallet ineligible.',
   },
   {
     value: 'allowlist',
     label: 'Whitelist',
-    summary: 'only the addresses you paste may claim',
-    hint: 'You paste the eligible addresses; they become a Merkle tree and only its 32-byte root goes on chain. A claim proves membership with a short sibling path, so the list itself stays off-chain and private.',
+    summary: 'only the wallets you list may claim',
+    hint: 'You paste the eligible addresses; they become a Merkle tree and only its 32-byte root goes on chain. A claiming wallet proves membership with a short sibling path, so the list itself stays off-chain and private.',
   },
   {
     value: 'open',
     label: 'Open',
-    summary: 'anyone may claim while the window is open',
-    hint: 'No proof at all: whoever claims first inside the window gets paid, until the cap is reached. Useful for airdrops, tests and community giveaways.',
+    summary: 'any wallet may claim while the window is open',
+    hint: 'No proof at all: whichever wallet claims inside the window gets paid, until the cap is reached. Useful for airdrops, tests and community giveaways.',
   },
 ];
 
