@@ -34,8 +34,8 @@ interface FormValues {
   requirementTokenId?: string;
   minAmount?: string;
   root?: string;
-  unit: 'lovelace' | 'asset';
-  rewardTokenId?: string;
+  /** `lovelace` for ADA, otherwise the id of the token that pays out. */
+  rewardUnit: string;
   amount: string;
   maxClaims: number;
   window: [Dayjs, Dayjs];
@@ -57,7 +57,8 @@ export function CampaignForm() {
   const chainMode = adapterMode() === 'chain';
 
   const kind = Form.useWatch('kind', form);
-  const unit = Form.useWatch('unit', form);
+  const rewardUnit = Form.useWatch('rewardUnit', form) ?? 'lovelace';
+  const isAda = rewardUnit === 'lovelace';
   const preselect = search.get('token');
 
   useEffect(() => {
@@ -69,7 +70,7 @@ export function CampaignForm() {
 
   useEffect(() => {
     if (preselect && tokens.some((token) => token.id === preselect)) {
-      form.setFieldsValue({ unit: 'asset', rewardTokenId: preselect });
+      form.setFieldsValue({ rewardUnit: preselect });
     }
   }, [preselect, tokens, form]);
 
@@ -84,11 +85,14 @@ export function CampaignForm() {
     setSubmitting(true);
     setError(null);
     try {
-      const rewardToken = tokenById(values.rewardTokenId);
-      if (values.unit === 'asset' && !rewardToken) {
+      // Derive from the submitted values, not from the watched state: the watch
+      // can lag one render behind a quick change.
+      const paysAda = values.rewardUnit === 'lovelace';
+      const rewardToken = tokenById(values.rewardUnit);
+      if (!paysAda && !rewardToken) {
         throw new Error('Pick a token to pay out, or create one first.');
       }
-      const decimals = values.unit === 'lovelace' ? 6 : (rewardToken?.decimals ?? 0);
+      const decimals = paysAda ? 6 : (rewardToken?.decimals ?? 0);
 
       const condition =
         values.kind === 'pool'
@@ -112,13 +116,13 @@ export function CampaignForm() {
         name: values.name.trim(),
         condition,
         reward: {
-          unit: values.unit,
+          unit: paysAda ? 'lovelace' : 'asset',
           amount: toRawUnits(values.amount, decimals),
-          symbol: values.unit === 'lovelace' ? 'ADA' : rewardToken!.symbol,
+          symbol: paysAda ? 'ADA' : rewardToken!.symbol,
           decimals,
           // Chain creates need the unit; demo mode ignores these.
-          policyId: values.unit === 'asset' ? (rewardToken?.policyId ?? undefined) : undefined,
-          assetName: values.unit === 'asset' ? (rewardToken?.assetName ?? undefined) : undefined,
+          policyId: paysAda ? undefined : (rewardToken?.policyId ?? undefined),
+          assetName: paysAda ? undefined : (rewardToken?.assetName ?? undefined),
         },
         maxClaims: values.maxClaims,
         startsAt: values.window[0].toISOString(),
@@ -150,7 +154,7 @@ export function CampaignForm() {
         layout="vertical"
         initialValues={{
           kind: 'pool',
-          unit: 'lovelace',
+          rewardUnit: 'lovelace',
           maxClaims: 100,
           window: [dayjs().startOf('hour'), dayjs().add(7, 'day').endOf('day')],
         }}
@@ -243,40 +247,35 @@ export function CampaignForm() {
 
         <Space size={12} style={{ display: 'flex' }} align="start">
           <Form.Item
-            name="unit"
-            label={<FieldLabel hint="What one claim pays: lovelace, or exactly one native token you minted on the Tokens page.">Reward currency</FieldLabel>}
-            style={{ minWidth: 170 }}
+            name="rewardUnit"
+            label={
+              <FieldLabel hint="What one claim pays. ADA is listed with the tokens because the vault holds both the same way — it is just not a native token on the ledger.">
+                Reward
+              </FieldLabel>
+            }
+            rules={[{ required: true }]}
+            style={{ flex: 2 }}
           >
             <Select
+              placeholder="ADA or a token"
               options={[
                 { value: 'lovelace', label: 'ADA' },
-                { value: 'asset', label: 'Native token' },
+                ...tokenOptions,
               ]}
             />
           </Form.Item>
-
-          {unit === 'asset' ? (
-            <Form.Item
-              name="rewardTokenId"
-              label={<FieldLabel hint="The token each claim pays out; the vault holds per_claim × max claims of it.">Reward token</FieldLabel>}
-              rules={[{ required: true, message: 'Pick the token to pay out' }]}
-              style={{ flex: 2 }}
-            >
-              <Select placeholder="Select a token" options={tokenOptions} />
-            </Form.Item>
-          ) : null}
 
           <Form.Item
             name="amount"
             label={
               <FieldLabel hint="Amount handed to each successful claim, in the reward currency.">
-                {unit === 'lovelace' ? 'Reward per claim (₳)' : 'Reward per claim (token units)'}
+                {isAda ? 'Reward per claim (₳)' : 'Reward per claim (token units)'}
               </FieldLabel>
             }
             rules={[{ required: true }]}
             style={{ flex: 1 }}
           >
-            <Input placeholder={unit === 'lovelace' ? '2' : '25'} inputMode="decimal" />
+            <Input placeholder={isAda ? '2' : '25'} inputMode="decimal" />
           </Form.Item>
 
           <Form.Item
