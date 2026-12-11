@@ -2,7 +2,17 @@ import type { Campaign, CampaignDraft } from './domain';
 import { shorten } from './domain';
 import { addToRegistry, loadRegistry } from './campaign-registry';
 import { enableWallet } from './wallet';
-import { resolvePaymentKeyHash, resolveStakeKeyHash } from '@meshsdk/core';
+/**
+ * Key hashes are needed only when a transaction is built, so Mesh is imported on
+ * demand: a static import would pull the whole SDK into every page's first load.
+ */
+async function keyHashes(address: string) {
+  const { resolvePaymentKeyHash, resolveStakeKeyHash } = await import('@meshsdk/core');
+  return {
+    payment: resolvePaymentKeyHash(address),
+    stake: (rewardAddress: string) => resolveStakeKeyHash(rewardAddress),
+  };
+}
 
 /**
  * The one seam between the UI and the chain.
@@ -434,7 +444,8 @@ export const chainAdapter: CampaignAdapter = {
 
     // Who proves what: a guest list is keyed by payment key hashes; delegation
     // campaigns are keyed by the stake key, proven by a certificate in the tx.
-    let claimer = resolvePaymentKeyHash(payer.changeAddress);
+    const hashes = await keyHashes(payer.changeAddress);
+    let claimer = hashes.payment;
     let delegation: { stakeCredential: string; poolId?: string; drep?: string } | undefined;
     const condition = campaign.condition;
 
@@ -443,7 +454,7 @@ export const chainAdapter: CampaignAdapter = {
         throw new Error('Delegation campaigns need a real wallet: the local signer holds no stake key.');
       }
       const rewardAddresses = await payer.wallet.getRewardAddresses();
-      const stakeKey = resolveStakeKeyHash(rewardAddresses[0]);
+      const stakeKey = hashes.stake(rewardAddresses[0]);
       claimer = stakeKey;
       delegation =
         condition.kind === 'pool'
@@ -462,7 +473,7 @@ export const chainAdapter: CampaignAdapter = {
         payer: { changeAddress: payer.changeAddress },
         payoutAddress: payer.changeAddress,
         delegation,
-        signers: delegation === undefined ? [claimer] : [resolvePaymentKeyHash(payer.changeAddress), claimer],
+        signers: delegation === undefined ? [claimer] : [hashes.payment, claimer],
       }),
     });
 
@@ -498,7 +509,7 @@ async function creatorAction(
       action: { kind },
       payer: { changeAddress: payer.changeAddress },
       payoutAddress: payer.changeAddress,
-      signers: [resolvePaymentKeyHash(payer.changeAddress)],
+      signers: [(await keyHashes(payer.changeAddress)).payment],
     }),
   });
 

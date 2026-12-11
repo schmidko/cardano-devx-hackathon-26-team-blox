@@ -16,7 +16,6 @@ import {
   type Campaign,
   type CampaignStatus,
 } from '@/lib/domain';
-import { resolvePaymentKeyHash } from '@meshsdk/core';
 import { useWallet } from './wallet-context';
 
 const { Text, Title } = Typography;
@@ -64,13 +63,24 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
   );
   const state = claimState(campaign, { now, connected: Boolean(session), alreadyClaimed });
 
-  const isCreator = useMemo(() => {
-    if (!session) return false;
-    try {
-      return resolvePaymentKeyHash(session.address) === campaign.creator;
-    } catch {
-      return false;
+  // Mesh is imported on demand so it stays out of the first-load bundle.
+  const [isCreator, setIsCreator] = useState(false);
+  useEffect(() => {
+    if (!session) {
+      setIsCreator(false);
+      return;
     }
+    let active = true;
+    void import('@meshsdk/core')
+      .then(({ resolvePaymentKeyHash }) => {
+        if (active) setIsCreator(resolvePaymentKeyHash(session.address) === campaign.creator);
+      })
+      .catch(() => {
+        if (active) setIsCreator(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [campaign.creator, session]);
 
   const creatorAction = async (kind: 'close' | 'withdraw') => {

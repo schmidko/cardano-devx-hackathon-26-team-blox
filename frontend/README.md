@@ -208,6 +208,16 @@ node ../off-chain/scripts/create-campaign.mjs 20000000 2000000 3 addr_test1…
 Its guest list then contains your payment key hash, and the printed claim URL
 works with the wallet you connected.
 
+## One dependency pin that matters
+
+`package.json` overrides `@ant-design/cssinjs` to a single version on purpose.
+`@ant-design/nextjs-registry` and `antd` otherwise install two copies, and the
+registry then never sees the styles antd generates — the server-rendered HTML
+ships unstyled markup and the browser paints a bare page before hydration
+finishes. With one copy, every route carries its antd CSS inline in the first
+response. If a future `npm install` reintroduces a second copy, the flash comes
+back.
+
 ## Status
 
 The UI runs end to end in demo mode. Missing before submission: the chain adapter
