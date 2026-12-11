@@ -125,7 +125,8 @@ describe('formatting', () => {
     expect(conditionLabel({ kind: 'pool', poolId: 'pool1aaaa' })).toContain('Delegate your stake');
     expect(conditionLabel({ kind: 'drep', drepId: 'drep1bbbb' })).toContain('voting power');
     expect(conditionLabel({ kind: 'token', policyId: 'abc', assetName: 'TOK', minAmount: '5' })).toContain('Hold at least 5');
-    expect(conditionLabel({ kind: 'allowlist', root: 'ff' })).toContain('guest list');
+    expect(conditionLabel({ kind: 'allowlist', root: 'ff' })).toContain('whitelist');
+    expect(conditionLabel({ kind: 'open' })).toContain('anyone can claim');
   });
 });
 

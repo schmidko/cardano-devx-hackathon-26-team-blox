@@ -40,7 +40,9 @@ export async function POST(request: Request) {
         ? { kind: 'pool' as const, poolId: body.condition.poolId }
         : body.condition.kind === 'drep' && body.condition.drepId
           ? { kind: 'drep' as const, drepId: body.condition.drepId }
-          : { kind: 'allowlist' as const, root: body.condition.root };
+          : body.condition.kind === 'open'
+            ? { kind: 'open' as const }
+            : { kind: 'allowlist' as const, root: body.condition.root };
 
     const reward =
       body.reward?.kind === 'token' && body.reward.policy && body.reward.name

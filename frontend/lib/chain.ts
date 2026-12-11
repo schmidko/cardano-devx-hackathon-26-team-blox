@@ -67,7 +67,8 @@ export interface WireCampaign {
       | { kind: 'pool'; poolId: string }
       | { kind: 'drep'; drep: { kind: 'key' | 'script'; hash: string } }
       | { kind: 'token'; policy: string; name: string; minAmount: string }
-      | { kind: 'allowlist' };
+      | { kind: 'allowlist' }
+      | { kind: 'open' };
     root: string;
   };
 }
@@ -259,7 +260,8 @@ export interface CreateCampaignInput {
   condition:
     | { kind: 'pool'; poolId: string }
     | { kind: 'drep'; drepId: string }
-    | { kind: 'allowlist'; root?: string };
+    | { kind: 'allowlist'; root?: string }
+    | { kind: 'open' };
   /** Who pays and gets the change; also the campaign's creator. */
   payer: { changeAddress: string; utxos?: unknown[] };
   vaultReserve?: bigint;
@@ -309,7 +311,9 @@ export async function createCampaignTx(input: CreateCampaignInput): Promise<Crea
       ? { kind: 'pool' as const, poolId: input.condition.poolId }
       : input.condition.kind === 'drep'
         ? { kind: 'drep' as const, drep: { kind: 'key' as const, hash: input.condition.drepId } }
-        : { kind: 'allowlist' as const };
+        : input.condition.kind === 'open'
+          ? { kind: 'open' as const }
+          : { kind: 'allowlist' as const };
 
   const root =
     input.condition.kind === 'allowlist'

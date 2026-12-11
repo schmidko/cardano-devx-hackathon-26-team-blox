@@ -49,6 +49,9 @@ pub type Condition {
   DelegateToDRep { drep: Credential }
   HoldToken { policy: PolicyId, name: AssetName, min_amount: Int }
   AllowList
+  /// No proof required: anyone may claim while the window is open. Appended last
+  /// so the constructor indices of the existing conditions stay stable.
+  Anyone
 }
 
 /// Immutable campaign state, except `claimed`, `closed` and (before the start)
@@ -64,7 +67,7 @@ pub type CampaignDatum {
   ends_at: Int,
   closed: Bool,
   condition: Condition,
-  /// 32-byte Merkle root of the guest list; ignored unless `condition` is `AllowList`.
+  /// 32-byte Merkle root of the whitelist; ignored unless `condition` is `AllowList`.
   root: ByteArray,
 }
 
@@ -228,6 +231,7 @@ fn is_eligible(
     HoldToken { policy, name, min_amount } ->
       holds_token(inputs, claimer, policy, name, min_amount)
     AllowList -> merkle.verify(claimer, proof, index, root)
+    Anyone -> True
   }
 }
 
@@ -696,6 +700,48 @@ test fail_when_vault_has_no_campaign_nft() fail {
   claim_tx(pool_datum(), 1500, nft_value(8_000_000), [pool_certificate()], from_lovelace(vault_ada))
     |> with_settings(False)
     |> run_claim
+}
+
+test success_open_claim_needs_no_proof() {
+  let tx =
+    claim_tx(base_datum(Anyone), 1500, nft_value(8_000_000), [], nft_value(vault_ada))
+      |> with_settings(False)
+  campaign.spend(
+    test_settings_policy,
+    test_settings_token_name,
+    test_nft_policy,
+    test_reserve,
+    None,
+    Claim {
+      claimer: test_claimer,
+      proof: [],
+      index: 0,
+    },
+    mock_output_reference(0),
+    tx,
+  )
+}
+
+test success_open_claim_ignores_a_root() {
+  // A leftover root must not gate an open campaign: `Anyone` never reads it.
+  let datum = CampaignDatum { ..base_datum(Anyone), root: merkle.hash_leaf(test_other_claimer) }
+  let tx =
+    claim_tx(datum, 1500, nft_value(8_000_000), [], nft_value(vault_ada))
+      |> with_settings(False)
+  campaign.spend(
+    test_settings_policy,
+    test_settings_token_name,
+    test_nft_policy,
+    test_reserve,
+    None,
+    Claim {
+      claimer: test_claimer,
+      proof: [],
+      index: 0,
+    },
+    mock_output_reference(0),
+    tx,
+  )
 }
 
 test success_allowlist_claim() {

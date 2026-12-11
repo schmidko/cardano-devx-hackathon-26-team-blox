@@ -92,7 +92,7 @@ export function seedCampaigns(): Campaign[] {
     },
     {
       id: 'demo-guest-list',
-      name: 'Community guest list',
+      name: 'Community whitelist',
       creator: 'addr_test1qzdemo0creator0list0000000000000000000000000000000000000000',
       condition: { kind: 'allowlist', root: '9f2c1d7e5a3b8c4d6e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d' },
       reward: { unit: 'asset', amount: '1', symbol: 'NFT' },
@@ -217,7 +217,8 @@ export interface WireCampaign {
       | { kind: 'pool'; poolId: string }
       | { kind: 'drep'; drep: { kind: 'key' | 'script'; hash: string } }
       | { kind: 'token'; policy: string; name: string; minAmount: string }
-      | { kind: 'allowlist' };
+      | { kind: 'allowlist' }
+      | { kind: 'open' };
     root: string;
   };
 }
@@ -243,7 +244,9 @@ export function wireToCampaign(wire: WireCampaign, name?: string): Campaign {
               assetName: datum.condition.name,
               minAmount: datum.condition.minAmount,
             }
-          : { kind: 'allowlist' as const, root: datum.root };
+          : datum.condition.kind === 'open'
+            ? { kind: 'open' as const }
+            : { kind: 'allowlist' as const, root: datum.root };
 
   const reward =
     datum.reward.kind === 'lovelace'
@@ -331,7 +334,9 @@ export const chainAdapter: CampaignAdapter = {
               ? { kind: 'drep', drepId: draft.condition.drepId }
               : draft.condition.kind === 'allowlist'
                 ? { kind: 'allowlist', root: draft.condition.root }
-                : { kind: 'allowlist' },
+                : draft.condition.kind === 'open'
+                  ? { kind: 'open' }
+                  : { kind: 'allowlist' },
         payer: { changeAddress: payer.changeAddress },
       }),
     });
@@ -382,7 +387,9 @@ export const chainAdapter: CampaignAdapter = {
               ? { kind: 'pool', poolId: draft.condition.poolId }
               : draft.condition.kind === 'drep'
                 ? { kind: 'drep', drep: { kind: 'key', hash: draft.condition.drepId } }
-                : { kind: 'allowlist' },
+                : draft.condition.kind === 'open'
+                  ? { kind: 'open' }
+                  : { kind: 'allowlist' },
           root: '',
         },
       },
@@ -394,7 +401,7 @@ export const chainAdapter: CampaignAdapter = {
     const campaign = await fetchCampaign(id);
     const payer = await resolvePayer(walletKey, address);
 
-    // Who proves what: a guest list is keyed by payment key hashes; delegation
+    // Who proves what: a whitelist is keyed by payment key hashes; delegation
     // campaigns are keyed by the stake key, proven by a certificate in the tx.
     const hashes = await keyHashes(payer.changeAddress);
     let claimer = hashes.payment;

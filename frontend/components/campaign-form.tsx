@@ -110,7 +110,9 @@ export function CampaignForm() {
                     minAmount: toRawUnits(values.minAmount ?? '0', requirementToken.decimals),
                   };
                 })()
-              : { kind: 'allowlist' as const, root: values.root!.trim() };
+              : values.kind === 'open'
+                ? { kind: 'open' as const }
+                : { kind: 'allowlist' as const, root: values.root!.trim() };
 
       const draft: CampaignDraft = {
         name: values.name.trim(),
@@ -177,7 +179,8 @@ export function CampaignForm() {
             <Radio.Button value="pool">Pool delegation</Radio.Button>
             <Radio.Button value="drep">DRep delegation</Radio.Button>
             <Radio.Button value="token">Token holding</Radio.Button>
-            <Radio.Button value="allowlist">Guest list</Radio.Button>
+            <Radio.Button value="allowlist">Whitelist</Radio.Button>
+            <Radio.Button value="open">Open</Radio.Button>
           </Radio.Group>
         </Form.Item>
 
@@ -230,11 +233,11 @@ export function CampaignForm() {
           <Form.Item
             name="root"
             label={
-              <FieldLabel hint="Root of the allowlist tree; each claim proves its leaf with a Merkle proof. Leave empty in chain mode to make the campaign claimable by your own wallet.">
-                Guest list Merkle root
+              <FieldLabel hint="Root of the Merkle tree over your whitelist: each claim proves its leaf with a sibling path instead of publishing the list. Leave empty in chain mode to make the campaign claimable by your own wallet.">
+                Whitelist Merkle root
               </FieldLabel>
             }
-            rules={chainMode ? [] : [{ required: true, message: 'Publish the root of the guest list first' }]}
+            rules={chainMode ? [] : [{ required: true, message: 'Publish the root of the whitelist first' }]}
             extra={
               chainMode
                 ? 'Leave empty: the campaign is then claimable by the wallet that creates it.'

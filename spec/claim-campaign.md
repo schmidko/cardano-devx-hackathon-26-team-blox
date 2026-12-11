@@ -85,6 +85,7 @@ pub type Condition {
   DelegateToDRep { drep: Credential }        // registered DRep credential
   HoldToken { policy: PolicyId, name: AssetName, min_amount: Int }
   AllowList                                  // eligibility proven against `root`
+  Anyone                                     // no proof: everyone may claim
 }
 ```
 
@@ -124,6 +125,7 @@ pub type CampaignAction {
      least `min_amount` of the token. The claimer key is derived from that
      payment credential.
    - `AllowList`: `blake2b_256(claimer_key)` is a leaf of `root` under `proof`.
+   - `Anyone`: no check at all — the campaign is open while the window is open.
 6. **One claim per claimer key.** The claimer key is not in `claimed`; the
    continuation appends exactly that key.
 7. **Payment.** The continuation loses exactly `per_claim` of the reward asset,
@@ -146,7 +148,8 @@ token reward, or `lovelace − vault_reserve` — reaches an output owned by the
 creator credential.
 
 `UpdateRoot` must satisfy: creator credential satisfied; `condition` is
-`AllowList`; `now < starts_at`; the new root is 32 bytes; `claimed` is empty.
+`AllowList` (a rotated whitelist is meaningless for an open campaign); `now <
+starts_at`; the new root is 32 bytes; `claimed` is empty.
 
 ### `campaign_nft` (minting policy)
 

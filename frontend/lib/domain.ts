@@ -9,13 +9,15 @@
  */
 
 /** What a claimant has to prove, inside the claiming transaction. */
-export type ConditionKind = 'pool' | 'drep' | 'token' | 'allowlist';
+export type ConditionKind = 'pool' | 'drep' | 'token' | 'allowlist' | 'open';
 
 export type Condition =
   | { kind: 'pool'; poolId: string }
   | { kind: 'drep'; drepId: string }
   | { kind: 'token'; policyId: string; assetName: string; minAmount: string }
-  | { kind: 'allowlist'; root: string };
+  | { kind: 'allowlist'; root: string }
+  /** No proof at all: anyone may claim while the window is open. */
+  | { kind: 'open' };
 
 /** Reward paid per claim. `amount` is raw units (lovelace or token units). */
 export interface Reward {
@@ -131,7 +133,9 @@ export function conditionLabel(condition: Condition): string {
     case 'token':
       return `Hold at least ${condition.minAmount} of ${shorten(condition.policyId)}${condition.assetName ? `.${condition.assetName}` : ''} when you claim.`;
     case 'allowlist':
-      return `Your stake key must be on the published guest list (Merkle root ${shorten(condition.root)}, proven in the claim transaction).`;
+      return `Your key must be on the published whitelist (Merkle root ${shorten(condition.root)}, proven in the claim transaction).`;
+    case 'open':
+      return 'Open to everyone: no proof, no snapshot — anyone can claim while the window is open.';
   }
 }
 
@@ -144,7 +148,9 @@ export function conditionKindLabel(kind: ConditionKind): string {
     case 'token':
       return 'Token holding';
     case 'allowlist':
-      return 'Guest list';
+      return 'Whitelist';
+    case 'open':
+      return 'Open';
   }
 }
 

@@ -129,7 +129,7 @@ export default function DashboardPage() {
         <Paragraph type="secondary" style={{ maxWidth: 720, fontSize: 16 }}>
           A campaign vault pays out when the claiming transaction itself proves the requirement —
           stake delegated to a pool, votes delegated to a DRep, a token held, or a stake key on the
-          published guest list. No snapshot service, no server, no node to run.
+          published whitelist. No snapshot service, no server, no node to run.
         </Paragraph>
         <Space wrap>
           <Link href="/create">

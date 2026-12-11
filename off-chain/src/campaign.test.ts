@@ -211,6 +211,7 @@ describe('datum round trip', () => {
       { kind: 'drep', drep: { kind: 'key', hash: '66'.repeat(28) } },
       { kind: 'token', policy: '77'.repeat(28), name: '41', minAmount: 7n },
       { kind: 'allowlist' },
+      { kind: 'open' },
     ];
     for (const condition of conditions) {
       const cbor = serializeData(campaignDatumData({ ...datum, condition }));

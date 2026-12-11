@@ -32,7 +32,9 @@ export type Condition =
   | { kind: 'pool'; poolId: Hex }
   | { kind: 'drep'; drep: Credential }
   | { kind: 'token'; policy: Hex; name: Hex; minAmount: bigint }
-  | { kind: 'allowlist' };
+  | { kind: 'allowlist' }
+  /** No proof: anyone may claim inside the window. */
+  | { kind: 'open' };
 
 export interface CampaignDatum {
   creator: Credential;
@@ -79,6 +81,9 @@ export function conditionData(condition: Condition): Data {
       return constr(2, [condition.policy, condition.name, BigInt(condition.minAmount)]);
     case 'allowlist':
       return constr(3, []);
+    case 'open':
+      // Appended after allowlist so the existing constructor indices stand.
+      return constr(4, []);
   }
 }
 
@@ -300,6 +305,8 @@ export function decodeCondition(data: RawData): Condition {
       };
     case 3:
       return { kind: "allowlist" };
+    case 4:
+      return { kind: "open" };
     default:
       throw new Error(`Unknown campaign condition alternative ${alternative}.`);
   }
