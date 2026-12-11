@@ -218,6 +218,26 @@ finishes. With one copy, every route carries its antd CSS inline in the first
 response. If a future `npm install` reintroduces a second copy, the flash comes
 back.
 
+## Whitelists are data, not build output
+
+A campaign with a whitelist stores only the 32-byte Merkle root on chain. The
+addresses are hashed into leaves when the creator submits them; the leaves are
+written to `data/whitelists/<root>.json` and read back at claim time, so a claim
+carries nothing but the claimer's key.
+
+| Route | Does |
+|---|---|
+| `POST /api/campaign/whitelist` | addresses → root + leaves, persisted under `data/whitelists/` |
+| `GET /api/campaign/whitelist?root=…` | reads a stored list back |
+
+Both run at request time: uploading or downloading a list needs no rebuild and no
+redeploy, and the files are plain JSON — back them up by copying the directory.
+The chain remains the authority: a proof that does not hash to the root in the
+campaign's datum is rejected, so a wrong file can only fail, never pay.
+
+`data/` is gitignored. On serverless hosts without a volume it is ephemeral; on a
+dev server or a container with a volume it survives restarts.
+
 ## Status
 
 The UI runs end to end in demo mode. Missing before submission: the chain adapter

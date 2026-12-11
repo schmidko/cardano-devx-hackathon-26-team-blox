@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { buildWhitelist } from '@/lib/chain';
 import { loadWhitelist, saveWhitelist } from '@/lib/whitelist-store';
 
+/** 10k leaves is 280 kB on disk and ~14 hashes of proof — far beyond a campaign. */
+const MAX_WHITELIST = 10_000;
+
 /**
  * POST /api/campaign/whitelist
  *
@@ -39,6 +42,14 @@ export async function POST(request: Request) {
     const body = (await request.json()) as { addresses?: unknown };
     if (!Array.isArray(body.addresses)) {
       return NextResponse.json({ error: 'addresses must be an array' }, { status: 400 });
+    }
+    // The tree is cheap, but an unbounded request is not: cap what one call may
+    // store, so a public deployment cannot be filled with junk in a loop.
+    if (body.addresses.length > MAX_WHITELIST) {
+      return NextResponse.json(
+        { error: `at most ${MAX_WHITELIST} addresses per whitelist` },
+        { status: 413 },
+      );
     }
 
     const { root, leaves } = buildWhitelist(body.addresses.map(String));
