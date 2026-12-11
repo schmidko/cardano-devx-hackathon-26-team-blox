@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatAda,
   campaignStatus,
   claimState,
   claimsLeft,
@@ -179,5 +180,20 @@ describe('summarizeCampaigns', () => {
   it('handles an empty list without dividing by zero', () => {
     const overview = summarizeCampaigns([], NOW);
     expect(overview).toMatchObject({ total: 0, claimUtilisation: 0 });
+  });
+});
+
+describe('formatAda', () => {
+  it('always shows two decimals with thousands separators', () => {
+    expect(formatAda('5001311982')).toBe('5,001.31');
+    expect(formatAda('1000000')).toBe('1.00');
+    expect(formatAda('1500000')).toBe('1.50');
+    expect(formatAda('0')).toBe('0.00');
+    expect(formatAda('999')).toBe('0.00');
+  });
+
+  it('handles large and negative amounts', () => {
+    expect(formatAda('1000000000000000')).toBe('1,000,000,000.00');
+    expect(formatAda('-2500000')).toBe('-2.50');
   });
 });

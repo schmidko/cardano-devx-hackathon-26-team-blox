@@ -96,3 +96,18 @@ code,
   color: #ffffff;
   opacity: 0.5;
 }
+
+/* Balance of the connected wallet: its own frame so the amount does not read as
+   part of the wallet name. Tabular figures keep it from jittering on updates. */
+.balance-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  color: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

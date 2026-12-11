@@ -2,7 +2,7 @@
 
 import { Alert, Button, Dropdown, Modal, Space, Typography } from 'antd';
 import { useEffect, useState } from 'react';
-import { formatUnits, shorten } from '@/lib/domain';
+import { formatAda, shorten } from '@/lib/domain';
 import { useWallet } from './wallet-context';
 
 const { Text } = Typography;
@@ -26,32 +26,25 @@ export function WalletButton() {
 
   if (session) {
     return (
-      <Dropdown
+      <Space size={8} align="center">
+        {/* Own frame, left of the address: the amount is a different kind of fact
+            than the identity, so it reads better separated. */}
+        <span className="balance-chip" title="Balance of the connected wallet">
+          {balance === null ? '— ADA' : `${formatAda(balance.lovelace)} ADA`}
+        </span>
+        <Dropdown
         menu={{
           items: [
             { key: 'address', label: <Text code>{shorten(session.address, 10, 8)}</Text>, disabled: true },
-            {
-              key: 'balance',
-              disabled: true,
-              label: balance === null
-                ? 'Balance: —'
-                : `Balance: ${formatUnits(balance.lovelace, 6)} ADA`,
-            },
             { type: 'divider' },
             { key: 'disconnect', label: 'Disconnect', onClick: disconnect },
           ],
         }}
         trigger={['click']}
       >
-        <Button>
-          {session.name} · {shorten(session.address, 6, 4)}
-          {balance !== null && (
-            <Text type="secondary" style={{ marginLeft: 8 }}>
-              {formatUnits(balance.lovelace, 6)} ADA
-            </Text>
-          )}
-        </Button>
-      </Dropdown>
+          <Button>{session.name} · {shorten(session.address, 6, 4)}</Button>
+        </Dropdown>
+      </Space>
     );
   }
 

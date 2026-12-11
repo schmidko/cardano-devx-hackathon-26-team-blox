@@ -167,6 +167,20 @@ export function formatUnits(raw: string, decimals: number): string {
   return negative ? `-${body}` : body;
 }
 
+/**
+ * Lovelace as ADA with exactly two decimals and thousands separators, e.g.
+ * `5001311982` → `5,001.31`. Display only: never feed this back into a transaction.
+ */
+export function formatAda(rawLovelace: string): string {
+  const value = BigInt(rawLovelace);
+  const negative = value < BigInt(0);
+  const abs = negative ? -value : value;
+  const whole = Number(abs / 1_000_000n);
+  const cents = Number((abs % 1_000_000n) / 10_000n);
+  const body = `${whole.toLocaleString('en-US')}.${cents.toString().padStart(2, '0')}`;
+  return negative ? `-${body}` : body;
+}
+
 export function shorten(value: string, head = 8, tail = 6): string {
   const trimmed = value.trim();
   if (trimmed.length <= head + tail + 1) return trimmed;

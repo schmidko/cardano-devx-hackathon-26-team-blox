@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { TokenCard } from '@/components/token-card';
 import { useWallet } from '@/components/wallet-context';
 import { getTokenAdapter } from '@/lib/token-adapter';
-import { formatUnits } from '@/lib/domain';
+import { formatAda } from '@/lib/domain';
 import type { Token } from '@/lib/token';
 
 const { Title, Paragraph, Text } = Typography;
@@ -45,7 +45,7 @@ export default function TokensPage() {
           </Paragraph>
           {balance !== null && (
             <Text type="secondary">
-              Wallet: {formatUnits(balance.lovelace, 6)} ADA
+              Wallet: {formatAda(balance.lovelace)} ADA
               {balance.assets.length > 0
                 ? ` · ${balance.assets.length} native asset${balance.assets.length === 1 ? '' : 's'}`
                 : ''}
