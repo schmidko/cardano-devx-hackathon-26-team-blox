@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toRawUnits } from '@/lib/domain';
 import { getTokenAdapter } from '@/lib/token-adapter';
+import { FieldLabel } from './field-label';
 import { useWallet } from './wallet-context';
 import { isValidSymbol, normalizeSymbol, type TokenDraft } from '@/lib/token';
 
@@ -71,16 +72,19 @@ export function TokenForm() {
             defines the raw unit, so each pair shares a row. */}
         <Row gutter={16}>
           <Col xs={24} sm={14}>
-            <Form.Item name="name" label="Token name" rules={[{ required: true, min: 3 }]}>
+            <Form.Item
+                name="name"
+                label={<FieldLabel hint="Shown on the dashboard, the token card and the claim page. Stored off-chain — the chain only knows the policy and the supply.">Token name</FieldLabel>}
+                rules={[{ required: true, min: 3 }]}
+              >
               <Input placeholder="Pool Blox" maxLength={64} />
             </Form.Item>
           </Col>
           <Col xs={24} sm={10}>
             <Form.Item
               name="symbol"
-              label="Ticker"
+              label={<FieldLabel hint="1–9 characters, letters and digits, starts with a letter. It becomes the on-chain asset name, so it cannot change after minting.">Ticker</FieldLabel>}
               rules={[{ required: true, message: 'Ticker is required' }]}
-              extra="1–9 characters, uppercased automatically."
             >
               <Input placeholder="BLOX" maxLength={9} />
             </Form.Item>
@@ -91,7 +95,7 @@ export function TokenForm() {
           <Col xs={24} sm={14}>
             <Form.Item
               name="supply"
-              label="Total supply"
+              label={<FieldLabel hint="Whole tokens minted to your wallet. The chain stores raw units: amount × 10^decimals. Minting happens once, so this is the final supply.">Total supply</FieldLabel>}
               rules={[{ required: true, message: 'Supply is required' }]}
               extra={`Raw units on chain: amount × 10^${decimals}.`}
             >
@@ -101,21 +105,24 @@ export function TokenForm() {
           <Col xs={24} sm={10}>
             <Form.Item
               name="decimals"
-              label="Decimals"
-              extra="Digits after the decimal point."
+              label={<FieldLabel hint="Digits after the decimal point. 6 is the Cardano default and fits most tokens; 0 means whole units only.">Decimals</FieldLabel>}
             >
               <InputNumber min={0} max={19} style={{ width: '100%' }} />
             </Form.Item>
           </Col>
         </Row>
 
-        <Form.Item name="description" label="Description" style={{ marginBottom: 12 }}>
+        <Form.Item
+          name="description"
+          label={<FieldLabel hint="Optional. Free text for the token card; it stays off-chain and is never written into a transaction.">Description</FieldLabel>}
+          style={{ marginBottom: 12 }}
+        >
           <Input.TextArea rows={2} maxLength={280} placeholder="What is this token for?" />
         </Form.Item>
 
         <Form.Item
           name="imageUrl"
-          label="Logo URL"
+          label={<FieldLabel hint="Optional. Only the URI is recorded; the image itself stays off-chain. Use a stable https URL.">Logo URL</FieldLabel>}
           extra="Optional. The image stays off-chain; only the URI is recorded."
         >
           <Input placeholder="https://…/logo.png" />

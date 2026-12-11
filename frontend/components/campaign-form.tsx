@@ -17,6 +17,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { adapterMode, getAdapter } from '@/lib/campaign-adapter';
+import { FieldLabel } from './field-label';
 import { toRawUnits, type CampaignDraft, type ConditionKind } from '@/lib/domain';
 import { useWallet } from './wallet-context';
 import { getTokenAdapter } from '@/lib/token-adapter';
@@ -156,11 +157,18 @@ export function CampaignForm() {
         onFinish={submit}
         requiredMark="optional"
       >
-        <Form.Item name="name" label="Campaign name" rules={[{ required: true, min: 3 }]}>
+        <Form.Item
+          name="name"
+          label={<FieldLabel hint="Shown on the dashboard and the claim page. Stored off-chain; the campaign itself lives at its own address.">Campaign name</FieldLabel>}
+          rules={[{ required: true, min: 3 }]}
+        >
           <Input placeholder="Pool Blox delegator drop" maxLength={80} />
         </Form.Item>
 
-        <Form.Item name="kind" label="Requirement">
+        <Form.Item
+          name="kind"
+          label={<FieldLabel hint="What the claiming transaction has to prove. The proof travels inside the transaction, so no snapshot and no verifier are needed.">Requirement</FieldLabel>}
+        >
           <Radio.Group optionType="button" buttonStyle="solid">
             <Radio.Button value="pool">Pool delegation</Radio.Button>
             <Radio.Button value="drep">DRep delegation</Radio.Button>
@@ -170,13 +178,21 @@ export function CampaignForm() {
         </Form.Item>
 
         {kind === 'pool' && (
-          <Form.Item name="poolId" label="Pool id" rules={[{ required: true, message: 'Pool id is required' }]}>
+          <Form.Item
+            name="poolId"
+            label={<FieldLabel hint="The claim must contain a delegation certificate to this pool. The delegation stays after the claim — that is the point.">Pool id</FieldLabel>}
+            rules={[{ required: true, message: 'Pool id is required' }]}
+          >
             <Input placeholder="pool1…" />
           </Form.Item>
         )}
 
         {kind === 'drep' && (
-          <Form.Item name="drepId" label="DRep id" rules={[{ required: true, message: 'DRep id is required' }]}>
+          <Form.Item
+            name="drepId"
+            label={<FieldLabel hint="The claim must contain a vote-delegation certificate to this DRep.">DRep id</FieldLabel>}
+            rules={[{ required: true, message: 'DRep id is required' }]}
+          >
             <Input placeholder="drep1…" />
           </Form.Item>
         )}
@@ -185,7 +201,11 @@ export function CampaignForm() {
           <Space size={12} style={{ display: 'flex' }} align="start">
             <Form.Item
               name="requirementTokenId"
-              label="Token the claimant must hold"
+              label={
+                <FieldLabel hint="The claim must spend a UTxO holding at least the minimum amount of this token — the balance is checked at claim time, not from a snapshot.">
+                  Token the claimant must hold
+                </FieldLabel>
+              }
               rules={[{ required: true, message: 'Pick a token' }]}
               style={{ flex: 2 }}
             >
@@ -193,7 +213,7 @@ export function CampaignForm() {
             </Form.Item>
             <Form.Item
               name="minAmount"
-              label="Minimum amount"
+              label={<FieldLabel hint="Raw units the claimant must hold when the claim is submitted.">Minimum amount</FieldLabel>}
               rules={[{ required: true }]}
               style={{ flex: 1 }}
             >
@@ -205,7 +225,11 @@ export function CampaignForm() {
         {kind === 'allowlist' && (
           <Form.Item
             name="root"
-            label="Guest list Merkle root"
+            label={
+              <FieldLabel hint="Root of the allowlist tree; each claim proves its leaf with a Merkle proof. Leave empty in chain mode to make the campaign claimable by your own wallet.">
+                Guest list Merkle root
+              </FieldLabel>
+            }
             rules={chainMode ? [] : [{ required: true, message: 'Publish the root of the guest list first' }]}
             extra={
               chainMode
@@ -218,7 +242,11 @@ export function CampaignForm() {
         )}
 
         <Space size={12} style={{ display: 'flex' }} align="start">
-          <Form.Item name="unit" label="Reward currency" style={{ minWidth: 170 }}>
+          <Form.Item
+            name="unit"
+            label={<FieldLabel hint="What one claim pays: lovelace, or exactly one native token you minted on the Tokens page.">Reward currency</FieldLabel>}
+            style={{ minWidth: 170 }}
+          >
             <Select
               options={[
                 { value: 'lovelace', label: 'ADA' },
@@ -230,7 +258,7 @@ export function CampaignForm() {
           {unit === 'asset' ? (
             <Form.Item
               name="rewardTokenId"
-              label="Reward token"
+              label={<FieldLabel hint="The token each claim pays out; the vault holds per_claim × max claims of it.">Reward token</FieldLabel>}
               rules={[{ required: true, message: 'Pick the token to pay out' }]}
               style={{ flex: 2 }}
             >
@@ -240,7 +268,11 @@ export function CampaignForm() {
 
           <Form.Item
             name="amount"
-            label={unit === 'lovelace' ? 'Reward per claim (₳)' : 'Reward per claim (token units)'}
+            label={
+              <FieldLabel hint="Amount handed to each successful claim, in the reward currency.">
+                {unit === 'lovelace' ? 'Reward per claim (₳)' : 'Reward per claim (token units)'}
+              </FieldLabel>
+            }
             rules={[{ required: true }]}
             style={{ flex: 1 }}
           >
@@ -249,7 +281,7 @@ export function CampaignForm() {
 
           <Form.Item
             name="maxClaims"
-            label="Maximum claims"
+            label={<FieldLabel hint="After this many claims the vault stops paying out, whatever is left goes back to you on withdraw.">Maximum claims</FieldLabel>}
             rules={[{ required: true }]}
             style={{ minWidth: 160 }}
           >
@@ -257,7 +289,11 @@ export function CampaignForm() {
           </Form.Item>
         </Space>
 
-        <Form.Item name="window" label="Claim window" rules={[{ required: true }]}>
+        <Form.Item
+          name="window"
+          label={<FieldLabel hint="Claims are only valid inside this window; outside it the validator refuses the transaction.">Claim window</FieldLabel>}
+          rules={[{ required: true }]}
+        >
           <RangePicker showTime style={{ width: '100%' }} />
         </Form.Item>
 
