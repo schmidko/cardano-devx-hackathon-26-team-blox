@@ -55,7 +55,7 @@ export function SendForm({ token, onSent }: { token: Token; onSent?: (balance: s
       const nextBalance = (BigInt(balance) - BigInt(raw)).toString();
       setBalance(nextBalance);
       onSent?.(nextBalance);
-      setNotice({ text: `Sent ${values.amount} ${token.symbol}.`, txId });
+      setNotice({ text: `Sent ${values.amount} ${token.symbol}`, txId });
       form.resetFields(['amount']);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));

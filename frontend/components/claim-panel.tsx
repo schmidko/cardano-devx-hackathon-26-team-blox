@@ -96,7 +96,7 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
           ? await adapter.close(campaign.id, { walletKey: session.key, address: session.address })
           : await adapter.withdraw(campaign.id, { walletKey: session.key, address: session.address });
       setNotice({
-        text: kind === 'close' ? 'Campaign closed.' : 'Remainder withdrawn.',
+        text: kind === 'close' ? 'Campaign closed' : 'Remainder withdrawn',
         txId,
       });
       onChanged();
@@ -117,7 +117,7 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
         address: session.address,
         walletKey: session.key,
       });
-      setNotice({ text: 'Claim confirmed.', txId });
+      setNotice({ text: 'Claim confirmed', txId });
       onChanged();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
