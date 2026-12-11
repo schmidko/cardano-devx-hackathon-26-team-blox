@@ -5,6 +5,8 @@
 #   make address        fund a fresh devnet address (prints address + mnemonic)
 #   make address ADA=50  same, with 50 tADA
 #   make balance ADDRESS=addr_test1…   what that address holds
+#   make whitelists-backup FILE=backup.tar.gz   copy the stored lists out
+#   make whitelists-restore FILE=backup.tar.gz  put them back after a deploy
 #   make dev            frontend on http://localhost:6222
 #   make devnet         persistent local devnet
 #   make build / test   the aggregated targets
@@ -17,11 +19,17 @@ JUST := $(shell command -v just 2>/dev/null || { [ -x "$(ROOT).tools/bin/just" ]
 
 ADA ?= 1000
 
-.PHONY: help address balance dev devnet build test clean
+.PHONY: help address balance whitelists-backup whitelists-restore dev devnet build test clean
+
+# The whitelists are runtime data, not build output: a wipe-and-deploy destroys
+# them unless the directory lives on a volume (WHITELIST_DIR) or is backed up.
+WHITELISTS ?= frontend/data/whitelists
 
 help:
 	@echo "make address [ADA=1000]  fund a new devnet address and print it"
 	@echo "make balance ADDRESS=…  show what an address holds"
+	@echo "make whitelists-backup FILE=lists.tar.gz   archive the stored lists"
+	@echo "make whitelists-restore FILE=lists.tar.gz  restore them into $(WHITELISTS)"
 	@echo "make dev                 frontend dev server on http://localhost:6222"
 	@echo "make devnet              persistent local devnet (writes .env)"
 	@echo "make build               build every component"
@@ -39,6 +47,18 @@ address:
 balance:
 	@if [ -z "$(ADDRESS)" ]; then echo "usage: make balance ADDRESS=addr_test1…"; exit 1; fi
 	@cd "$(ROOT)" && "$(JUST)" -f off-chain/Justfile address-balance $(ADDRESS)
+
+whitelists-backup:
+	@if [ -z "$(FILE)" ]; then echo "usage: make whitelists-backup FILE=lists.tar.gz"; exit 1; fi
+	@if [ ! -d "$(ROOT)$(WHITELISTS)" ]; then echo "no lists at $(WHITELISTS)"; exit 1; fi
+	@tar -czf "$(FILE)" -C "$(ROOT)$(WHITELISTS)" .
+	@echo "archived $$(ls -1 $(ROOT)$(WHITELISTS) | wc -l | tr -d ' ') list(s) into $(FILE)"
+
+whitelists-restore:
+	@if [ -z "$(FILE)" ]; then echo "usage: make whitelists-restore FILE=lists.tar.gz"; exit 1; fi
+	@mkdir -p "$(ROOT)$(WHITELISTS)"
+	@tar -xzf "$(FILE)" -C "$(ROOT)$(WHITELISTS)"
+	@echo "restored into $(WHITELISTS): $$(ls -1 $(ROOT)$(WHITELISTS) | wc -l | tr -d ' ') list(s)"
 
 dev:
 	@cd "$(ROOT)" && "$(JUST)" -f frontend/Justfile dev

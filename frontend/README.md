@@ -235,8 +235,18 @@ redeploy, and the files are plain JSON — back them up by copying the directory
 The chain remains the authority: a proof that does not hash to the root in the
 campaign's datum is rejected, so a wrong file can only fail, never pay.
 
-`data/` is gitignored. On serverless hosts without a volume it is ephemeral; on a
-dev server or a container with a volume it survives restarts.
+`data/` is gitignored, and it lives **inside the project folder by default** —
+which is the wrong place for state that must survive a wipe-and-deploy. Pick one:
+
+| Deployment | Keep the lists |
+|---|---|
+| Container / VPS with a volume | `WHITELIST_DIR=/var/lib/adavaults/whitelists` and mount that path as a volume; the release directory can then be wiped freely |
+| Anything else | `make whitelists-backup FILE=lists.tar.gz` before a deploy, `make whitelists-restore FILE=…` after — or move the store to object storage |
+| Serverless (no disk) | replace `lib/whitelist-store.ts` with S3/R2/Blob calls; nothing else changes |
+
+Files are named by Merkle root, so they are content-addressed: copying the
+directory back and forth cannot create conflicting versions of the same list, and
+a missing file can only make a claim fail, never succeed wrongly.
 
 ## Status
 
