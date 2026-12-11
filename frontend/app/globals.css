@@ -102,7 +102,13 @@ code,
 .balance-chip {
   display: inline-flex;
   align-items: center;
-  padding: 4px 10px;
+  /* antd's Layout.Header sets a 64px line-height, which every child inherits.
+     Pin the box to the button's height (32px) and reset the line-height, or the
+     chip grows taller than the header itself. */
+  height: 32px;
+  padding: 0 10px;
+  line-height: 1;
+  align-self: center;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface-muted);
