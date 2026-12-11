@@ -32,7 +32,10 @@ export interface CampaignAdapter {
   list(): Promise<Campaign[]>;
   get(id: string): Promise<Campaign | null>;
   /** `walletKey` is required in chain mode: it pays the deposit and signs. */
-  create(draft: CampaignDraft, options?: { walletKey?: string }): Promise<Campaign>;
+  create(
+    draft: CampaignDraft,
+    options?: { walletKey?: string; whitelist?: string[] },
+  ): Promise<Campaign>;
   /**
    * Claim from the connected wallet. `walletKey` is the CIP-30 id the UI enabled;
    * demo mode ignores it, chain mode needs it to sign.
@@ -362,6 +365,7 @@ export const chainAdapter: CampaignAdapter = {
       address: created.address,
       name: draft.name,
       policyId: created.policyId ?? '',
+      whitelist: options?.whitelist,
     });
 
     return wireToCampaign(
@@ -423,6 +427,14 @@ export const chainAdapter: CampaignAdapter = {
       throw new Error('Holding a token is checked at claim time, but the claim builder does not support it yet.');
     }
 
+    // If this browser built the whitelist, fail here rather than on chain: the
+    // script would only say "Error evaluated", which tells the user nothing.
+    const knownList = loadRegistry(window.localStorage).find((entry) => entry.address === id)
+      ?.whitelist;
+    if (condition.kind === 'allowlist' && knownList !== undefined && !knownList.includes(claimer)) {
+      throw new Error('This wallet is not on the whitelist of this campaign.');
+    }
+
     const response = await fetch('/api/campaign/claim', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -433,6 +445,12 @@ export const chainAdapter: CampaignAdapter = {
         payoutAddress: payer.changeAddress,
         delegation,
         signers: delegation === undefined ? [claimer] : [hashes.payment, claimer],
+        // The creator's browser keeps the list; the server turns it into this
+        // claimer's sibling path.
+        whitelist:
+          condition.kind === 'allowlist'
+            ? loadRegistry(window.localStorage).find((entry) => entry.address === id)?.whitelist
+            : undefined,
       }),
     });
 

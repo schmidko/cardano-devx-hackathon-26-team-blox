@@ -11,6 +11,11 @@ export interface RegistryEntry {
   address: string;
   name: string;
   policyId: string;
+  /**
+   * Whitelisted key hashes in tree order. Kept so this browser can build the
+   * Merkle path for a claimant; the chain only ever holds the root.
+   */
+  whitelist?: string[];
 }
 
 export const REGISTRY_KEY = 'blox-campaign-registry:v1';

@@ -17,6 +17,7 @@ import {
 import {
   CampaignContract,
   decodeCampaignDatum,
+  merkleProof,
   merkleRoot,
   settingsRefFor,
   type CampaignDatum,
@@ -198,6 +199,12 @@ export interface ClaimBuildInput {
   delegation?: { stakeCredential: string; poolId?: string; drep?: string; register?: boolean };
   /** Key hashes that must sign (payment key, plus stake key for delegation). */
   signers?: string[];
+  /**
+   * The whitelist's key hashes in tree order. When present, the server derives
+   * `index` and `proof` for the claimer — the browser never re-implements the
+   * tree, and a claimant cannot get the path wrong.
+   */
+  whitelist?: string[];
   vaultReserve?: bigint;
 }
 
@@ -235,11 +242,25 @@ export async function buildClaimTx(input: ClaimBuildInput): Promise<{ tx: string
     settings: settingsRefFor(deployment, env.env.networkId),
   });
 
+  // A whitelist claim proves membership with a sibling path; the server builds it
+  // from the list the creator published, so the claimer only supplies their key.
+  let action = input.action;
+  if (campaign.datum.condition.kind === 'allowlist' && input.whitelist !== undefined) {
+    if (action.kind !== 'claim') {
+      throw new Error('Only a claim proves whitelist membership.');
+    }
+    const membership = whitelistProof(input.whitelist, action.claimer);
+    if (membership === null) {
+      throw new Error('This wallet is not on the whitelist.');
+    }
+    action = { ...action, proof: membership.proof, index: membership.index };
+  }
+
   const built = await contract.claimCampaign({
     utxo: campaign.utxo,
     datum: campaign.datum,
     policyId: campaign.unit.slice(0, 56),
-    action: input.action,
+    action,
     payoutAddress: input.payoutAddress,
     delegation: input.delegation,
     signers: input.signers,
@@ -247,6 +268,48 @@ export async function buildClaimTx(input: ClaimBuildInput): Promise<{ tx: string
   });
 
   return { tx: built.tx, txHash: built.txHash };
+}
+
+/**
+ * Turn pasted addresses into a Merkle tree over their payment key hashes and
+ * return the root plus the ordered leaf list. The leaves stay off-chain: the
+ * campaign only stores the root, and a claim sends its own sibling path.
+ */
+export function buildWhitelist(addresses: string[]): { root: string; leaves: string[] } {
+  const leaves: string[] = [];
+  const invalid: string[] = [];
+
+  for (const address of addresses) {
+    const trimmed = address.trim();
+    // Blank lines and `#` comments are part of the pasted format; the route must
+    // tolerate them too, not only the textarea parser.
+    if (trimmed === '' || trimmed.startsWith('#')) continue;
+    try {
+      const keyHash = resolvePaymentKeyHash(trimmed);
+      if (!leaves.includes(keyHash)) leaves.push(keyHash);
+    } catch {
+      invalid.push(trimmed);
+    }
+  }
+
+  if (invalid.length > 0) {
+    throw new Error(`Not a payment address: ${invalid.slice(0, 3).join(', ')}`);
+  }
+  if (leaves.length === 0) {
+    throw new Error('The whitelist needs at least one address.');
+  }
+
+  return { root: merkleRoot(leaves), leaves };
+}
+
+/** The sibling path for a claimer, or null when the key is not on the list. */
+export function whitelistProof(
+  leaves: string[],
+  claimer: string,
+): { index: number; proof: string[] } | null {
+  const index = leaves.indexOf(claimer);
+  if (index === -1) return null;
+  return { index, proof: merkleProof(leaves, index) };
 }
 
 export interface CreateCampaignInput {

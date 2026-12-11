@@ -19,6 +19,7 @@ export async function POST(request: Request) {
       payoutAddress?: string;
       delegation?: { stakeCredential: string; poolId?: string; drep?: string; register?: boolean };
       signers?: string[];
+      whitelist?: string[];
     };
 
     if (!body.address || !body.action || !body.payer?.changeAddress) {
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
       payoutAddress: body.payoutAddress ?? body.payer.changeAddress,
       delegation: body.delegation,
       signers: body.signers,
+      whitelist: body.whitelist,
     });
 
     // Local-only demo: sign with the server's devnet wallet so a browser without

@@ -19,6 +19,7 @@ import { useEffect, useState } from 'react';
 import { adapterMode, getAdapter } from '@/lib/campaign-adapter';
 import { FieldLabel } from './field-label';
 import { toRawUnits, type CampaignDraft, type ConditionKind } from '@/lib/domain';
+import { parseAddressLines } from '@/lib/whitelist';
 import { useWallet } from './wallet-context';
 import { getTokenAdapter } from '@/lib/token-adapter';
 import { formatSupply, tokenLabel, type Token } from '@/lib/token';
@@ -33,7 +34,8 @@ interface FormValues {
   drepId?: string;
   requirementTokenId?: string;
   minAmount?: string;
-  root?: string;
+  /** One payment address per line; turned into a Merkle tree on submit. */
+  whitelist?: string;
   /** `lovelace` for ADA, otherwise the id of the token that pays out. */
   rewardUnit: string;
   amount: string;
@@ -94,6 +96,27 @@ export function CampaignForm() {
       }
       const decimals = paysAda ? 6 : (rewardToken?.decimals ?? 0);
 
+      // A pasted whitelist becomes a tree: the server hashes the addresses and
+      // returns the root for the datum plus the leaf order, which we keep in the
+      // browser so claimants can prove membership later.
+      const addresses = values.kind === 'allowlist' ? parseAddressLines(values.whitelist ?? '') : [];
+      let whitelistLeaves: string[] | undefined;
+      let allowlistRoot = '';
+
+      if (values.kind === 'allowlist' && addresses.length > 0) {
+        const response = await fetch('/api/campaign/whitelist', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ addresses }),
+        });
+        const body = (await response.json()) as { root?: string; leaves?: string[]; error?: string };
+        if (!response.ok || body.root === undefined || body.leaves === undefined) {
+          throw new Error(body.error ?? 'The whitelist could not be built.');
+        }
+        allowlistRoot = body.root;
+        whitelistLeaves = body.leaves;
+      }
+
       const condition =
         values.kind === 'pool'
           ? { kind: 'pool' as const, poolId: values.poolId!.trim() }
@@ -112,7 +135,7 @@ export function CampaignForm() {
                 })()
               : values.kind === 'open'
                 ? { kind: 'open' as const }
-                : { kind: 'allowlist' as const, root: values.root!.trim() };
+                : { kind: 'allowlist' as const, root: allowlistRoot };
 
       const draft: CampaignDraft = {
         name: values.name.trim(),
@@ -131,7 +154,10 @@ export function CampaignForm() {
         endsAt: values.window[1].toISOString(),
       };
 
-      const created = await getAdapter().create(draft, { walletKey: session?.key });
+      const created = await getAdapter().create(draft, {
+        walletKey: session?.key,
+        whitelist: whitelistLeaves,
+      });
       router.push(`/claim/${created.id}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -231,20 +257,19 @@ export function CampaignForm() {
 
         {kind === 'allowlist' && (
           <Form.Item
-            name="root"
+            name="whitelist"
             label={
-              <FieldLabel hint="Root of the Merkle tree over your whitelist: each claim proves its leaf with a sibling path instead of publishing the list. Leave empty in chain mode to make the campaign claimable by your own wallet.">
-                Whitelist Merkle root
+              <FieldLabel hint="One payment address per line. The root of the Merkle tree goes into the campaign; the addresses themselves stay off-chain, and each claim sends only its sibling path. Leave empty to allow just the wallet that creates the campaign.">
+                Whitelist
               </FieldLabel>
             }
-            rules={chainMode ? [] : [{ required: true, message: 'Publish the root of the whitelist first' }]}
-            extra={
-              chainMode
-                ? 'Leave empty: the campaign is then claimable by the wallet that creates it.'
-                : undefined
-            }
+            extra="One payment address per line (addr_test1…). Blank lines and # comments are ignored. Duplicates collapse."
           >
-            <Input placeholder="32-byte hex root" />
+            <Input.TextArea
+              rows={5}
+              placeholder={'addr_test1v…\naddr_test1v…'}
+              style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)', fontSize: 12 }}
+            />
           </Form.Item>
         )}
 
