@@ -48,7 +48,7 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
   const { session, connect, wallets, connecting } = useWallet();
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; txId: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -94,7 +94,10 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
         kind === 'close'
           ? await adapter.close(campaign.id, { walletKey: session.key, address: session.address })
           : await adapter.withdraw(campaign.id, { walletKey: session.key, address: session.address });
-      setNotice(`${kind === 'close' ? 'Campaign closed' : 'Remainder withdrawn'} (${txId}).`);
+      setNotice({
+        text: kind === 'close' ? 'Campaign closed.' : 'Remainder withdrawn.',
+        txId,
+      });
       onChanged();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -113,7 +116,7 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
         address: session.address,
         walletKey: session.key,
       });
-      setNotice(`Claim confirmed (${txId}).`);
+      setNotice({ text: 'Claim confirmed.', txId });
       onChanged();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -152,6 +155,23 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
           </Title>
         </div>
 
+        {notice && (
+          <Alert
+            type="success"
+            showIcon
+            message={notice.text}
+            description={
+              <Space size={6} wrap>
+                <Text type="secondary">Transaction id</Text>
+                <Text code copyable={{ text: notice.txId }}>
+                  {notice.txId}
+                </Text>
+              </Space>
+            }
+          />
+        )}
+        {error && <Alert type="error" showIcon message={error} />}
+
         <Space size={40} wrap>
           <Statistic title="Reward" value={formatReward(campaign.reward)} />
           <Statistic title="Claims left" value={claimsLeft(campaign)} suffix={`/ ${campaign.maxClaims}`} />
@@ -180,9 +200,6 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
             description="The contracts-library Settings flag has paused claims for every campaign."
           />
         )}
-
-        {notice && <Alert type="success" showIcon message={notice} />}
-        {error && <Alert type="error" showIcon message={error} />}
 
         <Button
           type="primary"

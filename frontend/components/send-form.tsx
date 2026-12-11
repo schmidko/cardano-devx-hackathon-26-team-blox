@@ -26,7 +26,9 @@ export function SendForm({ token, onSent }: { token: Token; onSent?: (balance: s
   const [balance, setBalance] = useState(token.balance ?? token.supply);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // A notice carries the transaction id separately: the id is a fact the reader
+  // needs to look the transfer up, not decoration in a sentence.
+  const [notice, setNotice] = useState<{ text: string; txId: string } | null>(null);
   const { session } = useWallet();
 
   const submit = async (values: FormValues) => {
@@ -52,7 +54,7 @@ export function SendForm({ token, onSent }: { token: Token; onSent?: (balance: s
       const nextBalance = (BigInt(balance) - BigInt(raw)).toString();
       setBalance(nextBalance);
       onSent?.(nextBalance);
-      setNotice(`Sent ${values.amount} ${token.symbol} (${txId}).`);
+      setNotice({ text: `Sent ${values.amount} ${token.symbol}.`, txId });
       form.resetFields(['amount']);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -64,6 +66,23 @@ export function SendForm({ token, onSent }: { token: Token; onSent?: (balance: s
   return (
     <Card title={`Send ${token.symbol}`} style={{ maxWidth: 640 }}>
       <Space direction="vertical" size={20} style={{ width: '100%' }}>
+        {notice && (
+          <Alert
+            type="success"
+            showIcon
+            message={notice.text}
+            description={
+              <Space size={6} wrap>
+                <Text type="secondary">Transaction id</Text>
+                <Text code copyable={{ text: notice.txId }}>
+                  {notice.txId}
+                </Text>
+              </Space>
+            }
+          />
+        )}
+        {error && <Alert type="error" showIcon message={error} />}
+
         <Space size={40} wrap>
           <Statistic title="Balance" value={formatSupply(balance, token.decimals)} suffix={token.symbol} />
           <Statistic title="Decimals" value={token.decimals} />
@@ -111,9 +130,6 @@ export function SendForm({ token, onSent }: { token: Token; onSent?: (balance: s
             <Button onClick={() => router.push('/tokens')}>Back to tokens</Button>
           </Space>
         </Form>
-
-        {notice && <Alert type="success" showIcon message={notice} />}
-        {error && <Alert type="error" showIcon message={error} />}
 
         <Text type="secondary" style={{ fontSize: 12 }}>
           You approve every transaction in your wallet. This screen never sees your keys.
