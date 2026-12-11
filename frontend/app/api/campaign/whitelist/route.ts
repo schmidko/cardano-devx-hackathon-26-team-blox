@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { buildWhitelist } from '@/lib/chain';
+import { saveWhitelist } from '@/lib/whitelist-store';
 
 /**
  * POST /api/campaign/whitelist
@@ -16,6 +17,9 @@ export async function POST(request: Request) {
     }
 
     const { root, leaves } = buildWhitelist(body.addresses.map(String));
+    // Keep the leaves server-side so a claim can build its proof later; the
+    // creator does not have to export or distribute anything.
+    await saveWhitelist(root, leaves);
     return NextResponse.json({ root, leaves, count: leaves.length });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);

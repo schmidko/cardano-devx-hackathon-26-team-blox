@@ -100,7 +100,6 @@ export function CampaignForm() {
       // returns the root for the datum plus the leaf order, which we keep in the
       // browser so claimants can prove membership later.
       const addresses = values.kind === 'allowlist' ? parseAddressLines(values.whitelist ?? '') : [];
-      let whitelistLeaves: string[] | undefined;
       let allowlistRoot = '';
 
       if (values.kind === 'allowlist' && addresses.length > 0) {
@@ -109,12 +108,11 @@ export function CampaignForm() {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ addresses }),
         });
-        const body = (await response.json()) as { root?: string; leaves?: string[]; error?: string };
-        if (!response.ok || body.root === undefined || body.leaves === undefined) {
+        const body = (await response.json()) as { root?: string; count?: number; error?: string };
+        if (!response.ok || body.root === undefined) {
           throw new Error(body.error ?? 'The whitelist could not be built.');
         }
         allowlistRoot = body.root;
-        whitelistLeaves = body.leaves;
       }
 
       const condition =
@@ -154,10 +152,7 @@ export function CampaignForm() {
         endsAt: values.window[1].toISOString(),
       };
 
-      const created = await getAdapter().create(draft, {
-        walletKey: session?.key,
-        whitelist: whitelistLeaves,
-      });
+      const created = await getAdapter().create(draft, { walletKey: session?.key });
       router.push(`/claim/${created.id}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));

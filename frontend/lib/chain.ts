@@ -42,6 +42,8 @@ function guard0(address: string) {
   return guardIntent.pubKey({ address });
 }
 
+import { loadWhitelist } from './whitelist-store';
+
 /** Lovelace the vault keeps for its identity NFT when the reward is withdrawn. */
 const VAULT_RESERVE = 2_000_000n;
 
@@ -245,13 +247,22 @@ export async function buildClaimTx(input: ClaimBuildInput): Promise<{ tx: string
   // A whitelist claim proves membership with a sibling path; the server builds it
   // from the list the creator published, so the claimer only supplies their key.
   let action = input.action;
-  if (campaign.datum.condition.kind === 'allowlist' && input.whitelist !== undefined) {
+  if (campaign.datum.condition.kind === 'allowlist') {
     if (action.kind !== 'claim') {
       throw new Error('Only a claim proves whitelist membership.');
     }
-    const membership = whitelistProof(input.whitelist, action.claimer);
+
+    // The list lives with the deployment, keyed by the root the campaign carries.
+    // The browser sends nothing; the creator only had to paste the addresses.
+    const stored = await loadWhitelist(campaign.datum.root);
+    if (stored === null) {
+      throw new Error(
+        'The whitelist for this campaign is not on this deployment. Recreate the campaign here, or pass the list explicitly.',
+      );
+    }
+    const membership = whitelistProof(stored.leaves, action.claimer);
     if (membership === null) {
-      throw new Error('This wallet is not on the whitelist.');
+      throw new Error('This wallet is not on the whitelist of this campaign.');
     }
     action = { ...action, proof: membership.proof, index: membership.index };
   }
