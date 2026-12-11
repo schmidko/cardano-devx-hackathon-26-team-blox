@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { buildWhitelist } from '@/lib/chain';
-import { saveWhitelist } from '@/lib/whitelist-store';
+import { loadWhitelist, saveWhitelist } from '@/lib/whitelist-store';
 
 /**
  * POST /api/campaign/whitelist
@@ -9,6 +9,31 @@ import { saveWhitelist } from '@/lib/whitelist-store';
  * Returns the Merkle root for the datum and the ordered key hashes, which the
  * creator's browser keeps so claimants can build their proof later.
  */
+/**
+ * GET /api/campaign/whitelist?root=<64 hex>
+ *
+ * Reads a stored list back. This is the only download path that works on every
+ * host: `public/` is baked into the build on platforms like Vercel, while this
+ * route reads the file at request time and needs no rebuild or redeploy.
+ */
+export async function GET(request: Request) {
+  const root = new URL(request.url).searchParams.get('root')?.trim();
+  if (!root) {
+    return NextResponse.json({ error: 'root is required' }, { status: 400 });
+  }
+
+  try {
+    const stored = await loadWhitelist(root);
+    if (stored === null) {
+      return NextResponse.json({ error: 'no whitelist stored for this root' }, { status: 404 });
+    }
+    return NextResponse.json(stored);
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : String(cause);
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as { addresses?: unknown };
