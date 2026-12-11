@@ -1,0 +1,52 @@
+# Comfort store for AdaVaults.
+#
+# The chain holds the campaigns; this database holds what a UTxO cannot say —
+# display names and the whitelist leaves behind a Merkle root. Rows are
+# partitioned by `environment` (devnet / preprod / mainnet), so one instance can
+# serve several networks without mixing them.
+#
+#   docker compose up -d db         local database for chain mode
+#   docker compose up -d            database + app (preprod style deployment)
+#
+# The app container is optional: `just -f frontend/Justfile dev` is enough for
+# development, and demo mode needs no database at all.
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: adavaults
+      POSTGRES_USER: adavaults
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-adavaults}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U adavaults -d adavaults']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # The app, for a deployed instance. Local development does not need it:
+  # `just -f frontend/Justfile dev` runs Next directly against the same database.
+  app:
+    build:
+      context: .
+      args:
+        # chain builds read the chain; demo builds need no provider at all
+        NEXT_PUBLIC_CLAIM_MODE: ${NEXT_PUBLIC_CLAIM_MODE:-chain}
+    environment:
+      DATABASE_URL: postgres://adavaults:${POSTGRES_PASSWORD:-adavaults}@db:5432/adavaults
+      INDEXER_URL: ${INDEXER_URL:-}
+      CARDANO_NETWORK: ${CARDANO_NETWORK:-preprod}
+      DEMETER_API_KEY: ${DEMETER_API_KEY:-}
+      BLOCKFROST_URL: ${BLOCKFROST_URL:-}
+    ports:
+      - '127.0.0.1:6222:6222'
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

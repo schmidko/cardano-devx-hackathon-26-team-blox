@@ -312,6 +312,6 @@ whitelist first.
 |---|---|---|---|
 | `Anyone` (open) | positive + leftover root ignored | create + claim, vault drops | no proof at all |
 | `DelegateToPool` | positive, wrong pool, no certificate | create + claim with a delegation certificate to the devnet's registered pool | ledger needs a registered pool |
-| `AllowList` | positive, wrong root, missing/extra sibling, wrong index | create with 2 addresses + claim with the server-built proof; non-member rejected | needs the list in `data/whitelists/` |
+| `AllowList` | positive, wrong root, missing/extra sibling, wrong index | create with 2 addresses + claim with the server-built proof; non-member rejected | needs the list in the comfort store (`whitelists` table) |
 | `HoldToken` | at minimum, above minimum, below minimum, token UTxO not consumed | create + claim with the token UTxO pulled into the transaction | claim must spend the holding UTxO, not rely on fee selection |
 | `DelegateToDRep` | positive + wrong DRep | **not yet** | the ledger rejects an unregistered DRep (`DelegateeDRepNotRegisteredDELEG`); the devnet provider does not expose the protocol params needed to register one, so this stays a unit-tested path |

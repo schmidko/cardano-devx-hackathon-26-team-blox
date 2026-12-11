@@ -54,6 +54,8 @@ export interface Campaign {
   closed?: boolean;
   /** Assets currently in the vault (remaining reward), from chain mode. */
   vaultAssets?: Array<{ unit: string; quantity: string }>;
+  /** Created by the wallet this browser knows about (informational only). */
+  mine?: boolean;
   /**
    * Demo-mode bookkeeping only. On chain this is a claim bitmap inside the
    * campaign datum, never a list of addresses.

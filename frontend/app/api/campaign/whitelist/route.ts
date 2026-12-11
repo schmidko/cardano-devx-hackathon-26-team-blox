@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { buildWhitelist } from '@/lib/chain';
-import { loadWhitelist, saveWhitelist } from '@/lib/whitelist-store';
+import { loadWhitelist, saveWhitelist } from '@/lib/store';
 
 /** 10k leaves is 280 kB on disk and ~14 hashes of proof — far beyond a campaign. */
 const MAX_WHITELIST = 10_000;

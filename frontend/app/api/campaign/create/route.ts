@@ -12,6 +12,7 @@ import { createCampaignTx } from '@/lib/chain';
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
+      name?: string;
       perClaim?: string;
       maxClaims?: number;
       startsAt?: string;
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
     };
 
     if (
+      !body.name ||
       !body.perClaim ||
       !body.maxClaims ||
       !body.startsAt ||
@@ -38,7 +40,7 @@ export async function POST(request: Request) {
       !body.payer?.changeAddress
     ) {
       return NextResponse.json(
-        { error: 'perClaim, maxClaims, startsAt, endsAt, condition and payer are required' },
+        { error: 'name, perClaim, maxClaims, startsAt, endsAt, condition and payer are required' },
         { status: 400 },
       );
     }
@@ -65,6 +67,7 @@ export async function POST(request: Request) {
         : { kind: 'lovelace' as const };
 
     const created = await createCampaignTx({
+      name: body.name,
       reward,
       perClaim: body.perClaim,
       maxClaims: Number(body.maxClaims),

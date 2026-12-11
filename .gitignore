@@ -44,7 +44,3 @@ devnet/yaci-cli.history
 # Settings deployment record (written by `just -f off-chain/Justfile settings-init`).
 # Public data, but per network and stale after a devnet reset — regenerate it.
 off-chain/settings.json
-
-# Whitelist store (server-side, keyed by Merkle root). Runtime data: the campaign
-# carries the root on-chain, this is only the courier copy.
-frontend/data/

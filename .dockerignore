@@ -1,0 +1,10 @@
+**/node_modules
+**/.next
+**/.next-dev
+**/dist
+.git
+.env
+.env.*
+frontend/data
+notes
+.tools

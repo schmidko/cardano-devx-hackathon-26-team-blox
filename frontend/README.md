@@ -218,35 +218,31 @@ finishes. With one copy, every route carries its antd CSS inline in the first
 response. If a future `npm install` reintroduces a second copy, the flash comes
 back.
 
-## Whitelists are data, not build output
+## The campaign directory lives in Postgres
 
-A campaign with a whitelist stores only the 32-byte Merkle root on chain. The
-addresses are hashed into leaves when the creator submits them; the leaves are
-written to `data/whitelists/<root>.json` and read back at claim time, so a claim
-carries nothing but the claimer's key.
+The chain holds the campaigns. Postgres holds only what a UTxO cannot say: the
+display name and the whitelist leaves behind a Merkle root.
+
+```bash
+docker compose up -d db        # postgres:16 with a volume
+# DATABASE_URL=postgres://adavaults:adavaults@localhost:5432/adavaults
+```
 
 | Route | Does |
 |---|---|
-| `POST /api/campaign/whitelist` | addresses → root + leaves, persisted under `data/whitelists/` |
-| `GET /api/campaign/whitelist?root=…` | reads a stored list back |
+| `POST /api/campaign/create` | builds the transaction and writes the directory row (`name`, `condition`, `reward_unit`, `creator`) |
+| `GET /api/campaigns` | reads the rows, verifies **every address against the chain**, drops and prunes rows whose vault is gone |
+| `POST /api/campaign/whitelist` | leaves → Merkle root, stored server-side so a claim can build its proof |
+| `GET /api/campaign/whitelist?root=…` | reads a list back (internal use) |
 
-Both run at request time: uploading or downloading a list needs no rebuild and no
-redeploy, and the files are plain JSON — back them up by copying the directory.
-The chain remains the authority: a proof that does not hash to the root in the
-campaign's datum is rejected, so a wrong file can only fail, never pay.
+Rows are partitioned by `environment` (`devnet`, `preprod`, `mainnet`), derived
+from the same resolution that picks the chain — a devnet campaign can never show
+up in a preprod listing, even when both share one database.
 
-`data/` is gitignored, and it lives **inside the project folder by default** —
-which is the wrong place for state that must survive a wipe-and-deploy. Pick one:
-
-| Deployment | Keep the lists |
-|---|---|
-| Container / VPS with a volume | `WHITELIST_DIR=/var/lib/adavaults/whitelists` and mount that path as a volume; the release directory can then be wiped freely |
-| Anything else | `make whitelists-backup FILE=lists.tar.gz` before a deploy, `make whitelists-restore FILE=…` after — or move the store to object storage |
-| Serverless (no disk) | replace `lib/whitelist-store.ts` with S3/R2/Blob calls; nothing else changes |
-
-Files are named by Merkle root, so they are content-addressed: copying the
-directory back and forth cannot create conflicting versions of the same list, and
-a missing file can only make a claim fail, never succeed wrongly.
+**The database is a directory, not an authority.** Every claim is validated on
+chain against the campaign datum; a wrong list can only be rejected, never paid.
+If the database is missing, demo mode is unaffected and pool, token and open
+claims still work — only the directory and whitelist proofs need it.
 
 ## Status
 

@@ -95,6 +95,25 @@ The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test
 just test-integration
 ```
 
+## Comfort store (Postgres)
+
+The chain holds the campaigns; Postgres holds what a UTxO cannot say — campaign
+display names and the whitelist leaves behind a Merkle root.
+
+```bash
+docker compose up -d db     # postgres:16, volume pgdata
+# then set DATABASE_URL=postgres://adavaults:adavaults@localhost:5432/adavaults
+```
+
+Rows are partitioned by `environment` (`devnet`, `preprod`, `mainnet`) derived
+from the same resolution that picks the chain. Blank `DATABASE_URL` is a valid
+state: demo mode needs no database, and pool, token and open claims still work —
+only the campaign directory and whitelist proofs need it.
+
+> The database is a directory, not an authority: every claim is validated on
+> chain against the campaign datum, so a wrong list can be rejected but never
+> paid.
+
 ## Network
 
 The active network is controlled by a single variable — `CARDANO_NETWORK` in [`.env`](.env) — which every component reads at runtime. This project is generated for **preview**:

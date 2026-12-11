@@ -290,17 +290,37 @@ export const chainAdapter: CampaignAdapter = {
   mode: 'chain',
 
   async list() {
-    const entries = loadRegistry(window.localStorage);
-    const campaigns = await Promise.all(
-      entries.map(async (entry) => {
-        try {
-          return await fetchCampaign(entry.address, entry.name);
-        } catch {
-          return null;
-        }
-      }),
-    );
-    return campaigns.filter((campaign): campaign is Campaign => campaign !== null);
+    // The directory is the deployment's, not this browser's: every campaign
+    // created through it shows up for everyone. `mine` is the only local part.
+    const mine = new Set(loadRegistry(window.localStorage).map((entry) => entry.address));
+
+    try {
+      const response = await fetch('/api/campaigns');
+      const body = (await response.json()) as {
+        campaigns?: Array<WireCampaign & { name?: string }>;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(body.error ?? 'the directory is not available');
+
+      return (body.campaigns ?? []).map((campaign) => ({
+        ...wireToCampaign(campaign, campaign.name),
+        mine: mine.has(campaign.address),
+      }));
+    } catch {
+      // No store configured (demo deployments, local chain mode without a
+      // database): fall back to what this browser created itself.
+      const entries = loadRegistry(window.localStorage);
+      const campaigns = await Promise.all(
+        entries.map(async (entry): Promise<Campaign | null> => {
+          try {
+            return { ...(await fetchCampaign(entry.address, entry.name)), mine: true };
+          } catch {
+            return null;
+          }
+        }),
+      );
+      return campaigns.filter((campaign): campaign is Campaign => campaign !== null);
+    }
   },
 
   async get(id) {
@@ -318,6 +338,7 @@ export const chainAdapter: CampaignAdapter = {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
+        name: draft.name,
         // A token reward needs its unit; the token list carries policy + name.
         reward:
           draft.reward.unit === 'asset' && draft.reward.policyId !== undefined

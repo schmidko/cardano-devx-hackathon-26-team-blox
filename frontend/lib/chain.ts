@@ -42,7 +42,7 @@ function guard0(address: string) {
   return guardIntent.pubKey({ address });
 }
 
-import { loadWhitelist } from './whitelist-store';
+import { loadWhitelist, saveWhitelist, upsertCampaign } from './store';
 
 /** Lovelace the vault keeps for its identity NFT when the reward is withdrawn. */
 const VAULT_RESERVE = 2_000_000n;
@@ -359,6 +359,8 @@ export function whitelistProof(
 }
 
 export interface CreateCampaignInput {
+  /** Display name; the chain knows nothing about it. */
+  name: string;
   /** What one claim pays: lovelace or exactly one native token. */
   reward: { kind: 'lovelace' } | { kind: 'token'; policy: string; name: string };
   perClaim: string;
@@ -470,6 +472,18 @@ export async function createCampaignTx(input: CreateCampaignInput): Promise<Crea
   const assets =
     reward.kind === 'token' ? { [`${reward.policy}${reward.name}`]: total } : undefined;
   const created = await contract.createCampaign({ datum, lovelace, assets, vaultReserve: reserve });
+
+  // The directory entry is written before the client signs: if the transaction
+  // never lands, `/api/campaigns` drops the row because the vault is missing.
+  await upsertCampaign({
+    address: created.scripts.address,
+    name: input.name.trim(),
+    condition: input.condition.kind,
+    rewardUnit:
+      reward.kind === 'lovelace' ? 'lovelace' : `${reward.policy}${reward.name}`,
+    creator: paymentKey,
+    createdAt: new Date().toISOString(),
+  }).catch(() => undefined);
 
   return {
     tx: created.built.tx,
