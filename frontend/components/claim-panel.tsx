@@ -82,8 +82,8 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
       const adapter = getAdapter();
       const { txId } =
         kind === 'close'
-          ? await adapter.close(campaign.id, { walletKey: session.key })
-          : await adapter.withdraw(campaign.id, { walletKey: session.key });
+          ? await adapter.close(campaign.id, { walletKey: session.key, address: session.address })
+          : await adapter.withdraw(campaign.id, { walletKey: session.key, address: session.address });
       setNotice(`${kind === 'close' ? 'Campaign closed' : 'Remainder withdrawn'} (${txId}).`);
       onChanged();
     } catch (cause) {

@@ -1,7 +1,7 @@
 'use client';
 
 import { Alert, Button, Dropdown, Modal, Space, Typography } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { shorten } from '@/lib/domain';
 import { useWallet } from './wallet-context';
 
@@ -11,6 +11,17 @@ const { Text } = Typography;
 export function WalletButton() {
   const { wallets, session, connecting, error, connect, disconnect, dismissError } = useWallet();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [localSigner, setLocalSigner] = useState<string | null>(null);
+
+  useEffect(() => {
+    // The local devnet signer is optional and off by default.
+    fetch('/api/wallet/local')
+      .then((response) => (response.ok ? response.json() : Promise.resolve({ enabled: false })))
+      .then((body: { enabled?: boolean; address?: string | null }) => {
+        setLocalSigner(body.enabled === true ? (body.address ?? null) : null);
+      })
+      .catch(() => setLocalSigner(null));
+  }, []);
 
   if (session) {
     return (
@@ -46,6 +57,28 @@ export function WalletButton() {
         onCancel={() => setPickerOpen(false)}
         footer={null}
       >
+        {localSigner !== null && (
+          <Alert
+            style={{ marginBottom: 16 }}
+            type="info"
+            showIcon
+            message="Local devnet wallet"
+            description={`No extension can join a private devnet. The server's wallet ${localSigner.slice(0, 12)}… signs for this demo.`}
+            action={
+              <Button
+                size="small"
+                type="primary"
+                onClick={() => {
+                  setPickerOpen(false);
+                  void connect('local');
+                }}
+              >
+                Use it
+              </Button>
+            }
+          />
+        )}
+
         {wallets.length === 0 ? (
           <Alert
             type="warning"

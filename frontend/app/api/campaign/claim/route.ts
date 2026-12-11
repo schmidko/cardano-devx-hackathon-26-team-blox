@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { localSignerEnabled, signAndSubmitLocally } from '@/lib/local-signer';
 import { buildClaimTx } from '@/lib/chain';
 
 /**
@@ -47,6 +48,13 @@ export async function POST(request: Request) {
       delegation: body.delegation,
       signers: body.signers,
     });
+
+    // Local-only demo: sign with the server's devnet wallet so a browser without
+    // a devnet-capable wallet can still click the flow end to end.
+    if (localSignerEnabled() && built.tx !== undefined) {
+      const txHash = await signAndSubmitLocally(built.tx);
+      return NextResponse.json({ ...built, txHash, locallySigned: true });
+    }
 
     return NextResponse.json(built);
   } catch (cause) {

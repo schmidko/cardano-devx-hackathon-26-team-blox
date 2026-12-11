@@ -29,9 +29,9 @@ export interface CampaignAdapter {
    */
   claim(id: string, input: { address: string; walletKey?: string }): Promise<{ txId: string }>;
   /** Creator: stop the campaign early. */
-  close(id: string, options?: { walletKey?: string }): Promise<{ txId: string }>;
+  close(id: string, options?: { walletKey?: string; address?: string }): Promise<{ txId: string }>;
   /** Creator: take back the remaining reward (only after close or end). */
-  withdraw(id: string, options?: { walletKey?: string }): Promise<{ txId: string }>;
+  withdraw(id: string, options?: { walletKey?: string; address?: string }): Promise<{ txId: string }>;
 }
 
 /** The slice of `Storage` the demo adapter needs — injectable for tests. */
@@ -264,6 +264,54 @@ export function wireToCampaign(wire: WireCampaign, name?: string): Campaign {
   };
 }
 
+/**
+ * Who pays and signs: the browser wallet, or — in the local devnet demo — the
+ * server's own wallet. `local` responses already carry the submitted hash.
+ */
+async function resolvePayer(walletKey: string | undefined, address?: string) {
+  if (walletKey === 'local') {
+    if (address === undefined) throw new Error('Local signer needs the devnet address.');
+    return { changeAddress: address, local: true as const };
+  }
+  if (walletKey === undefined) throw new Error('Connect a wallet first.');
+  const wallet = await enableWallet(walletKey);
+  return { changeAddress: await wallet.getChangeAddress(), wallet, local: false as const };
+}
+
+/** Sign with the browser wallet and submit, or use the server's local signature. */
+type BuildResult = { tx?: string; txHash?: string; locallySigned?: boolean; error?: string };
+
+async function finish(
+  payer: Awaited<ReturnType<typeof resolvePayer>>,
+  response: Response,
+): Promise<string> {
+  return complete(payer, response.ok, (await response.json()) as BuildResult);
+}
+
+async function complete(
+  payer: Awaited<ReturnType<typeof resolvePayer>>,
+  ok: boolean,
+  body: BuildResult,
+): Promise<string> {
+  if (!ok) throw new Error(body.error ?? 'The transaction could not be built.');
+
+  if (body.locallySigned === true && body.txHash !== undefined) return body.txHash;
+  if (payer.local) throw new Error('The local signer did not sign the transaction.');
+  if (body.tx === undefined) throw new Error('The server returned no transaction.');
+
+  const signed = await payer.wallet.signTx(body.tx, true);
+  const submitResponse = await fetch('/api/campaign/submit', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ tx: signed }),
+  });
+  const submitted = (await submitResponse.json()) as { txHash?: string; error?: string };
+  if (!submitResponse.ok || submitted.txHash === undefined) {
+    throw new Error(submitted.error ?? 'The transaction was rejected.');
+  }
+  return submitted.txHash;
+}
+
 async function fetchCampaign(address: string, name?: string): Promise<Campaign> {
   const response = await fetch(`/api/campaign?address=${encodeURIComponent(address)}`);
   const body = (await response.json()) as WireCampaign | { error?: string };
@@ -299,13 +347,7 @@ export const chainAdapter: CampaignAdapter = {
   },
 
   async create(draft, options) {
-    const walletKey = options?.walletKey;
-    if (walletKey === undefined) {
-      throw new Error('Connect a wallet before creating a campaign.');
-    }
-
-    const wallet = await enableWallet(walletKey);
-    const changeAddress = await wallet.getChangeAddress();
+    const payer = await resolvePayer(options?.walletKey);
 
     const response = await fetch('/api/campaign/create', {
       method: 'POST',
@@ -328,36 +370,32 @@ export const chainAdapter: CampaignAdapter = {
               : draft.condition.kind === 'allowlist'
                 ? { kind: 'allowlist', root: draft.condition.root }
                 : { kind: 'allowlist' },
-        payer: { changeAddress },
+        payer: { changeAddress: payer.changeAddress },
       }),
     });
+
     const created = (await response.json()) as {
       tx?: string;
       address?: string;
       policyId?: string;
+      txHash?: string;
+      locallySigned?: boolean;
       error?: string;
     };
-    if (!response.ok || created.tx === undefined || created.address === undefined) {
+    if (!response.ok || created.address === undefined) {
       throw new Error(created.error ?? 'The campaign transaction could not be built.');
     }
-
-    const signed = await wallet.signTx(created.tx, true);
-    const submitResponse = await fetch('/api/campaign/submit', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ tx: signed }),
-    });
-    const submitted = (await submitResponse.json()) as { txHash?: string; error?: string };
-    if (!submitResponse.ok || submitted.txHash === undefined) {
-      throw new Error(submitted.error ?? 'The campaign transaction was rejected.');
+    if (created.tx === undefined && created.locallySigned !== true) {
+      throw new Error('The server returned no transaction.');
     }
 
-    const registered = addToRegistry(window.localStorage, {
+    await complete(payer, response.ok, created);
+
+    addToRegistry(window.localStorage, {
       address: created.address,
       name: draft.name,
       policyId: created.policyId ?? '',
     });
-    void registered;
 
     return wireToCampaign(
       {
@@ -367,7 +405,10 @@ export const chainAdapter: CampaignAdapter = {
         assets: [],
         datum: {
           creator: { kind: 'key', hash: '' },
-          reward: { kind: 'lovelace' },
+          reward:
+            draft.reward.unit === 'asset' && draft.reward.policyId !== undefined
+              ? { kind: 'token', policy: draft.reward.policyId, name: draft.reward.assetName ?? '' }
+              : { kind: 'lovelace' },
           perClaim: draft.reward.amount,
           maxClaims: draft.maxClaims,
           claimed: [],
@@ -387,22 +428,22 @@ export const chainAdapter: CampaignAdapter = {
     );
   },
 
-  async claim(id, { walletKey }) {
+  async claim(id, { address, walletKey }) {
     const campaign = await fetchCampaign(id);
-    if (walletKey === undefined) throw new Error('Connect a wallet before claiming.');
-
-    const wallet = await enableWallet(walletKey);
-    const [utxos, changeAddress] = await Promise.all([wallet.getUtxos(), wallet.getChangeAddress()]);
-    const paymentKey = resolvePaymentKeyHash(changeAddress);
+    const payer = await resolvePayer(walletKey, address);
 
     // Who proves what: a guest list is keyed by payment key hashes; delegation
     // campaigns are keyed by the stake key, proven by a certificate in the tx.
-    let claimer = paymentKey;
-    let delegation: { stakeCredential: string; poolId?: string; drep?: string; register?: boolean } | undefined;
+    let claimer = resolvePaymentKeyHash(payer.changeAddress);
+    let delegation: { stakeCredential: string; poolId?: string; drep?: string } | undefined;
     const condition = campaign.condition;
 
     if (condition.kind === 'pool' || condition.kind === 'drep') {
-      const stakeKey = resolveStakeKeyHash((await wallet.getRewardAddresses())[0]);
+      if (payer.local) {
+        throw new Error('Delegation campaigns need a real wallet: the local signer holds no stake key.');
+      }
+      const rewardAddresses = await payer.wallet.getRewardAddresses();
+      const stakeKey = resolveStakeKeyHash(rewardAddresses[0]);
       claimer = stakeKey;
       delegation =
         condition.kind === 'pool'
@@ -412,96 +453,58 @@ export const chainAdapter: CampaignAdapter = {
       throw new Error('Holding a token is checked at claim time, but the claim builder does not support it yet.');
     }
 
-    const buildResponse = await fetch('/api/campaign/claim', {
+    const response = await fetch('/api/campaign/claim', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         address: id,
         action: { kind: 'claim', claimer, proof: [], index: 0 },
-        // UTxOs are read by the server: a wallet's cache goes stale as soon as
-        // another transaction is submitted from elsewhere.
-        payer: { changeAddress },
-        payoutAddress: changeAddress,
+        payer: { changeAddress: payer.changeAddress },
+        payoutAddress: payer.changeAddress,
         delegation,
-        signers: delegation === undefined ? [paymentKey] : [paymentKey, claimer],
+        signers: delegation === undefined ? [claimer] : [resolvePaymentKeyHash(payer.changeAddress), claimer],
       }),
     });
-    const built = (await buildResponse.json()) as { tx?: string; error?: string };
-    if (!buildResponse.ok || built.tx === undefined) {
-      throw new Error(built.error ?? 'The claim transaction could not be built.');
-    }
 
-    const signed = await wallet.signTx(built.tx, true);
-
-    const submitResponse = await fetch('/api/campaign/submit', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ tx: signed }),
-    });
-    const submitted = (await submitResponse.json()) as { txHash?: string; error?: string };
-    if (!submitResponse.ok || submitted.txHash === undefined) {
-      throw new Error(submitted.error ?? 'The claim transaction was rejected.');
-    }
-
-    return { txId: submitted.txHash };
+    return { txId: await finish(payer, response) };
   },
 
   async close(id, options) {
-    return creatorAction('/api/campaign/claim', id, 'close', options?.walletKey);
+    return { txId: await creatorAction('/api/campaign/claim', id, 'close', options) };
   },
 
   async withdraw(id, options) {
-    return creatorAction('/api/campaign/claim', id, 'withdraw', options?.walletKey);
+    return { txId: await creatorAction('/api/campaign/claim', id, 'withdraw', options) };
   },
 };
 
 /**
- * Creator actions share one path: the server builds with the wallet as payer,
- * the wallet signs, the server submits. `close`/`withdraw` pay nothing to the
- * caller except `withdraw`, which returns the remainder to the creator.
+ * Creator actions share one path: the server builds with the payer, the payer
+ * signs (browser wallet or the local devnet signer), the server submits.
  */
 async function creatorAction(
   endpoint: string,
   campaignAddress: string,
   kind: 'close' | 'withdraw',
-  walletKey: string | undefined,
-): Promise<{ txId: string }> {
-  if (walletKey === undefined) throw new Error('Connect the creator wallet first.');
+  options: { walletKey?: string; address?: string } | undefined,
+): Promise<string> {
+  const payer = await resolvePayer(options?.walletKey, options?.address);
 
-  const wallet = await enableWallet(walletKey);
-  const changeAddress = await wallet.getChangeAddress();
-
-  const buildResponse = await fetch(endpoint, {
+  const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       address: campaignAddress,
       action: { kind },
-      payer: { changeAddress },
-      payoutAddress: changeAddress,
-      signers: [resolvePaymentKeyHash(changeAddress)],
+      payer: { changeAddress: payer.changeAddress },
+      payoutAddress: payer.changeAddress,
+      signers: [resolvePaymentKeyHash(payer.changeAddress)],
     }),
   });
-  const built = (await buildResponse.json()) as { tx?: string; error?: string };
-  if (!buildResponse.ok || built.tx === undefined) {
-    throw new Error(built.error ?? 'The transaction could not be built.');
-  }
 
-  const signed = await wallet.signTx(built.tx, true);
-  const submitResponse = await fetch('/api/campaign/submit', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ tx: signed }),
-  });
-  const submitted = (await submitResponse.json()) as { txHash?: string; error?: string };
-  if (!submitResponse.ok || submitted.txHash === undefined) {
-    throw new Error(submitted.error ?? 'The transaction was rejected.');
-  }
-
-  return { txId: submitted.txHash };
+  return finish(payer, response);
 }
 
-/** Demo unless the deployment explicitly asks for chain mode. */
 export function adapterMode(): 'demo' | 'chain' {
   return process.env.NEXT_PUBLIC_CLAIM_MODE === 'chain' ? 'chain' : 'demo';
 }

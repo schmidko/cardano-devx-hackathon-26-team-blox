@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { localSignerEnabled, signAndSubmitLocally } from '@/lib/local-signer';
 import { mintTokenTx } from '@/lib/chain';
 
 /**
@@ -32,6 +33,13 @@ export async function POST(request: Request) {
       supply: body.supply,
       payer: { changeAddress: body.payer.changeAddress, utxos: body.payer.utxos },
     });
+
+    // Local-only demo: sign with the server's devnet wallet so a browser without
+    // a devnet-capable wallet can still click the flow end to end.
+    if (localSignerEnabled() && minted.tx !== undefined) {
+      const txHash = await signAndSubmitLocally(minted.tx);
+      return NextResponse.json({ ...minted, txHash, locallySigned: true });
+    }
 
     return NextResponse.json(minted);
   } catch (cause) {

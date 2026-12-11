@@ -72,6 +72,17 @@ export async function enableWallet(key: string): Promise<BrowserWallet> {
 }
 
 export async function connectWallet(key: string): Promise<WalletSession> {
+  // Local devnet demo: there is no browser wallet on a private network, so the
+  // server's own wallet stands in. Its addresses and signatures stay server-side.
+  if (key === 'local') {
+    const response = await fetch('/api/wallet/local');
+    const body = (await response.json()) as { enabled?: boolean; address?: string | null; error?: string };
+    if (!response.ok || body.address === undefined || body.address === null) {
+      throw new Error(body.error ?? 'The local devnet signer is not available.');
+    }
+    return { key: 'local', name: 'Devnet wallet', address: body.address, networkId: 0 };
+  }
+
   const injected = (window as CardanoWindow).cardano?.[key];
   if (!injected) throw new Error(`Wallet "${key}" is not available in this browser.`);
 

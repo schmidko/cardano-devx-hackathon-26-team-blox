@@ -47,7 +47,10 @@ export function TokenForm() {
         description: values.description?.trim() || undefined,
         imageUrl: values.imageUrl?.trim() || undefined,
       };
-      await getTokenAdapter().create(draft, { walletKey: session?.key });
+      await getTokenAdapter().create(draft, {
+        walletKey: session?.key,
+        address: session?.address,
+      });
       router.push('/tokens');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));

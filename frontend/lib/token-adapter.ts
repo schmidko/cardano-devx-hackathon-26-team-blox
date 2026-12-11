@@ -20,7 +20,10 @@ export interface TokenAdapter {
   readonly mode: 'demo' | 'chain';
   list(): Promise<Token[]>;
   /** `walletKey` is required in chain mode: it pays and signs the mint. */
-  create(draft: TokenDraft, options?: { walletKey?: string }): Promise<Token>;
+  create(
+    draft: TokenDraft,
+    options?: { walletKey?: string; address?: string },
+  ): Promise<Token>;
   send(input: SendInput): Promise<{ txId: string }>;
 }
 
@@ -154,8 +157,14 @@ export const chainTokenAdapter: TokenAdapter = {
     const walletKey = options?.walletKey;
     if (walletKey === undefined) throw new Error('Connect a wallet before minting a token.');
 
-    const wallet = await enableWallet(walletKey);
-    const changeAddress = await wallet.getChangeAddress();
+    // The local devnet signer is not a browser wallet: the server signs and
+    // submits, and only the address comes from the session.
+    const local = walletKey === 'local';
+    if (local && options?.address === undefined) {
+      throw new Error('The local signer needs the devnet address.');
+    }
+    const wallet = local ? null : await enableWallet(walletKey);
+    const changeAddress = local ? options!.address! : await wallet!.getChangeAddress();
 
     const response = await fetch('/api/token/mint', {
       method: 'POST',
@@ -174,21 +183,25 @@ export const chainTokenAdapter: TokenAdapter = {
       assetName?: string;
       unit?: string;
       frozenAfterSlot?: number;
+      locallySigned?: boolean;
       error?: string;
     };
     if (!response.ok || minted.tx === undefined || minted.unit === undefined) {
       throw new Error(minted.error ?? 'The mint transaction could not be built.');
     }
 
-    const signed = await wallet.signTx(minted.tx, true);
-    const submitResponse = await fetch('/api/campaign/submit', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ tx: signed }),
-    });
-    const submitted = (await submitResponse.json()) as { txHash?: string; error?: string };
-    if (!submitResponse.ok || submitted.txHash === undefined) {
-      throw new Error(submitted.error ?? 'The mint transaction was rejected.');
+    if (minted.locallySigned !== true) {
+      if (wallet === null) throw new Error('The local signer did not sign the mint.');
+      const signed = await wallet.signTx(minted.tx, true);
+      const submitResponse = await fetch('/api/campaign/submit', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ tx: signed }),
+      });
+      const submitted = (await submitResponse.json()) as { txHash?: string; error?: string };
+      if (!submitResponse.ok || submitted.txHash === undefined) {
+        throw new Error(submitted.error ?? 'The mint transaction was rejected.');
+      }
     }
 
     const entry = {
