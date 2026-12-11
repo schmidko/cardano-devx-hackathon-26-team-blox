@@ -17,6 +17,8 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { adapterMode, getAdapter } from '@/lib/campaign-adapter';
+import { InfoCircleOutlined } from '@ant-design/icons';
+import { Tooltip } from 'antd';
 import { FieldLabel } from './field-label';
 import { toRawUnits, type CampaignDraft, type ConditionKind } from '@/lib/domain';
 import { parseAddressLines } from '@/lib/whitelist';
@@ -26,6 +28,48 @@ import { formatSupply, tokenLabel, type Token } from '@/lib/token';
 
 const { Text } = Typography;
 const { RangePicker } = DatePicker;
+
+/**
+ * What a campaign can require as proof, in the words a creator thinks in. The
+ * summary stays visible next to the radio; the tooltip explains the mechanism.
+ */
+const REQUIREMENTS: Array<{
+  value: ConditionKind;
+  label: string;
+  summary: string;
+  hint: string;
+}> = [
+  {
+    value: 'pool',
+    label: 'Pool delegation',
+    summary: 'the claim must delegate to your pool',
+    hint: 'The claiming transaction has to contain a delegation certificate to your pool. The claimant keeps the delegation afterwards — that is the whole point of the reward. No snapshot, no list of delegators to maintain.',
+  },
+  {
+    value: 'drep',
+    label: 'DRep delegation',
+    summary: 'the claim must delegate its vote to your DRep',
+    hint: 'Same mechanism as pool delegation, for governance: the claim must contain a vote-delegation certificate to your DRep. The DRep has to be registered on the network.',
+  },
+  {
+    value: 'token',
+    label: 'Token holding',
+    summary: 'the claim must spend a UTxO holding your token',
+    hint: 'The claiming transaction must consume a UTxO of the claimant that holds at least the given amount of your token. Balance is checked at claim time, not from a snapshot — selling before claiming makes you ineligible.',
+  },
+  {
+    value: 'allowlist',
+    label: 'Whitelist',
+    summary: 'only the addresses you paste may claim',
+    hint: 'You paste the eligible addresses; they become a Merkle tree and only its 32-byte root goes on chain. A claim proves membership with a short sibling path, so the list itself stays off-chain and private.',
+  },
+  {
+    value: 'open',
+    label: 'Open',
+    summary: 'anyone may claim while the window is open',
+    hint: 'No proof at all: whoever claims first inside the window gets paid, until the cap is reached. Useful for airdrops, tests and community giveaways.',
+  },
+];
 
 interface FormValues {
   name: string;
@@ -196,12 +240,25 @@ export function CampaignForm() {
           name="kind"
           label={<FieldLabel hint="What the claiming transaction has to prove. The proof travels inside the transaction, so no snapshot and no verifier are needed.">Requirement</FieldLabel>}
         >
-          <Radio.Group optionType="button" buttonStyle="solid">
-            <Radio.Button value="pool">Pool delegation</Radio.Button>
-            <Radio.Button value="drep">DRep delegation</Radio.Button>
-            <Radio.Button value="token">Token holding</Radio.Button>
-            <Radio.Button value="allowlist">Whitelist</Radio.Button>
-            <Radio.Button value="open">Open</Radio.Button>
+          <Radio.Group style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {REQUIREMENTS.map((requirement) => (
+              <Radio key={requirement.value} value={requirement.value}>
+                <Space size={6} align="center">
+                  <span style={{ fontWeight: 500 }}>{requirement.label}</span>
+                  <Tooltip title={requirement.hint} placement="right">
+                    <InfoCircleOutlined
+                      tabIndex={0}
+                      role="img"
+                      aria-label={requirement.hint}
+                      style={{ color: 'var(--text-muted)', fontSize: 12, cursor: 'help' }}
+                    />
+                  </Tooltip>
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    {requirement.summary}
+                  </Text>
+                </Space>
+              </Radio>
+            ))}
           </Radio.Group>
         </Form.Item>
 
