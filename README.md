@@ -95,6 +95,26 @@ The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test
 just test-integration
 ```
 
+## Deployment
+
+The app ships as an image and keeps no state of its own:
+
+```bash
+docker compose up -d db                                   # postgres:16 + volume
+docker build --build-arg NEXT_PUBLIC_CLAIM_MODE=chain -t adavaults .
+docker run -d --name adavaults-web --restart unless-stopped \
+  --network adavaults -p 127.0.0.1:6222:6222 \
+  -e DATABASE_URL=postgres://adavaults:***@adavaults-db:5432/adavaults \
+  -e DEMETER_API_KEY=*** adavaults
+```
+
+`deploy/nginx-adavaults.conf` is the vhost that fronts it; `certbot --nginx` adds
+TLS. `NEXT_PUBLIC_CLAIM_MODE` is a **build** argument (Next inlines it), so a demo
+image and a chain image are two builds from the same source.
+
+`DATABASE_URL` is the only state: back it up with `pg_dump`, move it with the
+volume. A wipe-and-redeploy of the app container loses nothing.
+
 ## Comfort store (Postgres)
 
 The chain holds the campaigns; Postgres holds what a UTxO cannot say — campaign
