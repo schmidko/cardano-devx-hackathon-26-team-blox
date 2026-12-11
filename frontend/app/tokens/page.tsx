@@ -6,31 +6,17 @@ import { useEffect, useState } from 'react';
 import { TokenCard } from '@/components/token-card';
 import { useWallet } from '@/components/wallet-context';
 import { getTokenAdapter } from '@/lib/token-adapter';
+import { formatUnits } from '@/lib/domain';
 import type { Token } from '@/lib/token';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function TokensPage() {
   const [tokens, setTokens] = useState<Token[] | null>(null);
-  const [balances, setBalances] = useState<Record<string, string>>({});
-  const { session } = useWallet();
-
-  useEffect(() => {
-    if (!session) return;
-    let active = true;
-    fetch(`/api/wallet/balance?address=${encodeURIComponent(session.address)}`)
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error('balance'))))
-      .then((body: { assets?: Array<{ unit: string; quantity: string }> }) => {
-        if (!active) return;
-        setBalances(
-          Object.fromEntries((body.assets ?? []).map((asset) => [asset.unit, asset.quantity])),
-        );
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [session]);
+  const { balance } = useWallet();
+  const balances = Object.fromEntries(
+    (balance?.assets ?? []).map((asset) => [asset.unit, asset.quantity]),
+  );
 
   useEffect(() => {
     let active = true;
@@ -57,6 +43,14 @@ export default function TokensPage() {
           <Paragraph type="secondary" style={{ marginBottom: 0 }}>
             Native tokens created for campaigns. A campaign can pay one out, or require holding one.
           </Paragraph>
+          {balance !== null && (
+            <Text type="secondary">
+              Wallet: {formatUnits(balance.lovelace, 6)} ADA
+              {balance.assets.length > 0
+                ? ` · ${balance.assets.length} native asset${balance.assets.length === 1 ? '' : 's'}`
+                : ''}
+            </Text>
+          )}
         </div>
         <Link href="/tokens/create">
           <Button type="primary" className="btn-accent">Create token</Button>

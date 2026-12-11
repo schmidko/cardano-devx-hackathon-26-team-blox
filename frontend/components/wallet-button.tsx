@@ -2,14 +2,15 @@
 
 import { Alert, Button, Dropdown, Modal, Space, Typography } from 'antd';
 import { useEffect, useState } from 'react';
-import { shorten } from '@/lib/domain';
+import { formatUnits, shorten } from '@/lib/domain';
 import { useWallet } from './wallet-context';
 
 const { Text } = Typography;
 
 /** Connect button with a wallet picker; shows the shortened address once connected. */
 export function WalletButton() {
-  const { wallets, session, connecting, error, connect, disconnect, dismissError } = useWallet();
+  const { wallets, session, connecting, error, balance, connect, disconnect, dismissError } =
+    useWallet();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [localSigner, setLocalSigner] = useState<string | null>(null);
 
@@ -29,13 +30,27 @@ export function WalletButton() {
         menu={{
           items: [
             { key: 'address', label: <Text code>{shorten(session.address, 10, 8)}</Text>, disabled: true },
+            {
+              key: 'balance',
+              disabled: true,
+              label: balance === null
+                ? 'Balance: —'
+                : `Balance: ${formatUnits(balance.lovelace, 6)} ADA`,
+            },
             { type: 'divider' },
             { key: 'disconnect', label: 'Disconnect', onClick: disconnect },
           ],
         }}
         trigger={['click']}
       >
-        <Button>{session.name} · {shorten(session.address, 6, 4)}</Button>
+        <Button>
+          {session.name} · {shorten(session.address, 6, 4)}
+          {balance !== null && (
+            <Text type="secondary" style={{ marginLeft: 8 }}>
+              {formatUnits(balance.lovelace, 6)} ADA
+            </Text>
+          )}
+        </Button>
       </Dropdown>
     );
   }
