@@ -3,6 +3,7 @@
 import { Layout, Space, Tag, Typography } from 'antd';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { adapterMode } from '@/lib/campaign-adapter';
 import { BrandMark } from './brand-mark';
 import { ThemeToggle } from './theme-toggle';
@@ -20,6 +21,15 @@ const NAV = [
 export function AppHeader() {
   const pathname = usePathname();
   const mode = adapterMode();
+  const [environment, setEnvironment] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Name the chain from the server's own resolution, not from a constant.
+    fetch('/api/environment')
+      .then((response) => (response.ok ? response.json() : Promise.resolve({})))
+      .then((body: { label?: string }) => setEnvironment(body.label ?? null))
+      .catch(() => setEnvironment(null));
+  }, []);
 
   return (
     <Header
@@ -76,7 +86,7 @@ export function AppHeader() {
             color: 'var(--text-muted)',
           }}
         >
-          {mode === 'demo' ? 'demo mode' : 'preprod'}
+          {mode === 'demo' ? 'demo mode' : (environment ?? 'chain mode')}
         </Tag>
         <ThemeToggle />
         <WalletButton />

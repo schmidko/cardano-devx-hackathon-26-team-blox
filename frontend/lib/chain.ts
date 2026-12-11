@@ -125,10 +125,28 @@ function provider() {
   return cached;
 }
 
-/** Which chain the server is talking to, for the UI badge. */
-export function chainInfo(): { kind: 'local' | 'remote'; url: string } {
+/**
+ * Which chain the server is talking to, for the UI badge. Derived from the same
+ * resolution the transactions use, so the label cannot drift from reality: a
+ * local indexer means the devnet, otherwise the configured public network.
+ */
+export function chainInfo(): {
+  label: 'devnet' | 'preview' | 'preprod' | 'mainnet';
+  kind: 'local' | 'remote';
+  url: string;
+  networkId: number;
+} {
   const { config } = provider();
-  return { kind: config.kind === 'yaci' ? 'local' : 'remote', url: config.url };
+  const resolved = loadProviderEnv();
+  if (!resolved.ok) throw new Error(`Chain is not configured: ${resolved.missing.join('; ')}`);
+
+  const local = config.kind === 'yaci';
+  return {
+    label: local ? 'devnet' : (resolved.env.network as 'preview' | 'preprod' | 'mainnet'),
+    kind: local ? 'local' : 'remote',
+    url: config.url,
+    networkId: resolved.env.networkId,
+  };
 }
 
 /**
