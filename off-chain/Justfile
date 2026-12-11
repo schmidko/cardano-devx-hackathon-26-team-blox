@@ -25,6 +25,11 @@ _install:
 devnet-address ada="1000": _install
     @node scripts/new-devnet-address.mjs {{ada}}
 
+# What an address holds on the running devnet: ADA plus native assets.
+# Usage: just -f off-chain/Justfile address-balance <address>
+address-balance address: _install
+    @node scripts/address-balance.mjs {{address}}
+
 # Create one campaign on the running devnet and print its claim URL (manual demo).
 demo-campaign: _install
     @npm run --silent build

@@ -4,6 +4,7 @@
 #
 #   make address        fund a fresh devnet address (prints address + mnemonic)
 #   make address ADA=50  same, with 50 tADA
+#   make balance ADDRESS=addr_test1…   what that address holds
 #   make dev            frontend on http://localhost:6222
 #   make devnet         persistent local devnet
 #   make build / test   the aggregated targets
@@ -16,10 +17,11 @@ JUST := $(shell command -v just 2>/dev/null || { [ -x "$(ROOT).tools/bin/just" ]
 
 ADA ?= 1000
 
-.PHONY: help address dev devnet build test clean
+.PHONY: help address balance dev devnet build test clean
 
 help:
 	@echo "make address [ADA=1000]  fund a new devnet address and print it"
+	@echo "make balance ADDRESS=…  show what an address holds"
 	@echo "make dev                 frontend dev server on http://localhost:6222"
 	@echo "make devnet              persistent local devnet (writes .env)"
 	@echo "make build               build every component"
@@ -33,6 +35,10 @@ address:
 	  exit 1; \
 	fi
 	@cd "$(ROOT)" && "$(JUST)" -f off-chain/Justfile devnet-address $(ADA)
+
+balance:
+	@if [ -z "$(ADDRESS)" ]; then echo "usage: make balance ADDRESS=addr_test1…"; exit 1; fi
+	@cd "$(ROOT)" && "$(JUST)" -f off-chain/Justfile address-balance $(ADDRESS)
 
 dev:
 	@cd "$(ROOT)" && "$(JUST)" -f frontend/Justfile dev
