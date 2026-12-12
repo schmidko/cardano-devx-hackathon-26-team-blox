@@ -33,6 +33,7 @@ import {
   resolveNativeScriptHex,
   resolvePaymentKeyHash,
   resolveTxHash,
+  serializeRewardAddress,
   type UTxO,
 } from '@meshsdk/core';
 
@@ -43,6 +44,24 @@ function guard0(address: string) {
 }
 
 import { loadWhitelist, saveWhitelist, upsertCampaign } from './store';
+
+/**
+ * Whether the stake credential exists on chain. `null` means "could not tell" —
+ * the builder then keeps the plain delegation certificate and the ledger answers.
+ */
+async function isStakeRegistered(
+  fetcher: ReturnType<typeof createProvider>,
+  stakeKeyHash: string,
+  networkId: 0 | 1,
+): Promise<boolean | null> {
+  try {
+    const stakeAddress = serializeRewardAddress(stakeKeyHash, false, networkId);
+    const account = (await fetcher.get(`accounts/${stakeAddress}`)) as unknown;
+    return account !== null && account !== undefined;
+  } catch {
+    return null;
+  }
+}
 
 /** Lovelace the vault keeps for its identity NFT when the reward is withdrawn. */
 const VAULT_RESERVE = 2_000_000n;
@@ -301,13 +320,22 @@ export async function buildClaimTx(input: ClaimBuildInput): Promise<{ tx: string
     extraInputs = holding;
   }
 
+  // A delegation certificate needs a registered stake credential. A fresh wallet
+  // has none, so the registration is folded into the same certificate when the
+  // account does not exist yet.
+  let delegation = input.delegation;
+  if (delegation !== undefined) {
+    const registered = await isStakeRegistered(fetcher, delegation.stakeCredential, env.env.networkId);
+    if (registered === false) delegation = { ...delegation, register: true };
+  }
+
   const built = await contract.claimCampaign({
     utxo: campaign.utxo,
     datum: campaign.datum,
     policyId: campaign.unit.slice(0, 56),
     action,
     payoutAddress: input.payoutAddress,
-    delegation: input.delegation,
+    delegation,
     signers: input.signers,
     extraInputs: extraInputs as never[],
     vaultReserve: input.vaultReserve,

@@ -552,7 +552,11 @@ export class CampaignContract {
       const drep = /^[0-9a-f]{56}$/i.test(delegation.drep)
         ? { type: "KEY" as const, value: delegation.drep }
         : delegation.drep;
-      return [certificate.voteDelegation({ stake, drep })];
+      // A fresh wallet's stake key is not registered yet; registering it in the
+      // same certificate is the only way such a wallet can prove a delegation.
+      return delegation.register === true
+        ? [certificate.voteRegistrationAndDelegation({ stake, drep })]
+        : [certificate.voteDelegation({ stake, drep })];
     }
     return [];
   }
