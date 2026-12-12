@@ -15,7 +15,7 @@ use aiken/interval
 use aiken/interval.{Finite}
 use aiken/primitive/bytearray
 use cardano/address
-use cardano/address.{Address, Credential, VerificationKey}
+use cardano/address.{Address, Credential, Inline, VerificationKey}
 use cardano/assets.{
   AssetName, Assets, PolicyId, add, difference, from_asset, from_lovelace, is_zero,
   lovelace_of, merge, quantity_of, tokens,
@@ -38,6 +38,11 @@ use protocol_settings
 // ---------------------------------------------------------------- types ------
 
 /// What is paid out, per successful claim.
+/// Spam floor: the claiming wallet must spend an input of its own worth at least
+/// this much lovelace. Not a Sybil proof — the ADA returns as change — but it
+/// makes scripted wallet farming cost something and keeps junk claims out.
+const min_holder_ada = 5_000_000
+
 pub type Reward {
   Lovelace
   Token { policy: PolicyId, name: AssetName }
@@ -186,6 +191,30 @@ fn has_delegation_certificate(
   )
 }
 
+/// Does the claimer spend an input of their own worth at least `minimum` lovelace?
+///
+/// Ownership is checked on both credentials: a payment-key condition matches the
+/// payment credential, a delegation condition matches the stake credential of a
+/// base address, so any normal wallet clears the floor.
+fn holds_min_ada(inputs: List<Input>, claimer: ByteArray, minimum: Int) -> Bool {
+  minimum <= 0
+    || list.any(
+      inputs,
+      fn(input) {
+        let address = input.output.address
+        let pays = when address.payment_credential is {
+          VerificationKey(hash) -> hash == claimer
+          _ -> False
+        }
+        let stakes = when address.stake_credential is {
+          Some(Inline(VerificationKey(hash))) -> hash == claimer
+          _ -> False
+        }
+        (pays || stakes) && lovelace_of(input.output.value) >= minimum
+      },
+    )
+}
+
 /// A UTxO consumed by the transaction, owned by `claimer`, holding enough of the token.
 fn holds_token(
   inputs: List<Input>,
@@ -320,6 +349,7 @@ fn validate_claim(
     && datum_ok
     && nft_ok
     && paid
+    && holds_min_ada(inputs, claimer, min_holder_ada)
 }
 
 
@@ -595,6 +625,19 @@ fn payout_output(value: Assets, key: ByteArray) -> Output {
 
 /// A claim transaction for `datum`, at `now`, with the given continuation value
 /// and certificate list.
+/// A UTxO the claimant owns, holding `ada` lovelace — the spam-floor fixture.
+fn holder_input(ada: Int) -> Input {
+  Input {
+    output_reference: mock_output_reference(9),
+    output: Output {
+      address: address.from_verification_key(test_claimer),
+      value: from_lovelace(ada),
+      datum: NoDatum,
+      reference_script: None,
+    },
+  }
+}
+
 fn claim_tx(
   datum: CampaignDatum,
   now: Int,
@@ -602,12 +645,24 @@ fn claim_tx(
   certificates: List<Certificate>,
   own_value: Assets,
 ) -> Transaction {
+  claim_tx_holding(datum, now, cont_value, certificates, own_value, 10_000_000)
+}
+
+/// The same claim, with the claimant's own ADA input worth `held` lovelace.
+fn claim_tx_holding(
+  datum: CampaignDatum,
+  now: Int,
+  cont_value: Assets,
+  certificates: List<Certificate>,
+  own_value: Assets,
+  held: Int,
+) -> Transaction {
   let own_ref = mock_output_reference(0)
   let expected_datum =
     CampaignDatum { ..datum, claimed: list.push(datum.claimed, test_claimer) }
   Transaction {
     ..placeholder,
-    inputs: [vault_input(own_ref, own_value, datum)],
+    inputs: [vault_input(own_ref, own_value, datum), holder_input(held)],
     outputs: [
       continuation(cont_value, expected_datum),
       payout_output(from_lovelace(2_000_000), test_claimer),
@@ -844,6 +899,29 @@ test fail_with_wrong_drep() fail {
     nft_value(vault_ada),
   )
     |> with_settings(False)
+    |> run_claim
+}
+
+test success_when_the_wallet_holds_exactly_the_floor() {
+  claim_tx_holding(pool_datum(), 1500, nft_value(8_000_000), [pool_certificate()], nft_value(vault_ada), min_holder_ada)
+    |> with_settings(False)
+    |> run_claim
+}
+
+test fail_when_the_wallet_holds_less_than_the_floor() fail {
+  claim_tx_holding(pool_datum(), 1500, nft_value(8_000_000), [pool_certificate()], nft_value(vault_ada), min_holder_ada - 1)
+    |> with_settings(False)
+    |> run_claim
+}
+
+test fail_when_no_input_belongs_to_the_claimer() fail {
+  // The claimer appears only as a certificate witness: no input of their own, so
+  // the floor cannot be met.
+  let tx = claim_tx(pool_datum(), 1500, nft_value(8_000_000), [pool_certificate()], nft_value(vault_ada))
+  let own_ref = mock_output_reference(0)
+  let without_holder =
+    Transaction { ..tx, inputs: [vault_input(own_ref, nft_value(vault_ada), pool_datum())] }
+  with_settings(without_holder, False)
     |> run_claim
 }
 
