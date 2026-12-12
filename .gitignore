@@ -44,3 +44,8 @@ devnet/yaci-cli.history
 # Settings deployment record (written by `just -f off-chain/Justfile settings-init`).
 # Public data, but per network and stale after a devnet reset — regenerate it.
 off-chain/settings.json
+
+# Devnet artifacts written at the repo root by `just test`
+/logs/
+/yaci-cli.history
+/devnet/.yaci-devnet.log
