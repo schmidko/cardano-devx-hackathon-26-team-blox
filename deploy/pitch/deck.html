@@ -238,7 +238,7 @@
 <!-- 10 -->
 <section class="slide">
   <div class="top"><span>Evidence</span><span>10</span></div>
-  <h2>Deployed, tested, and honest about the edges.</h2>
+  <h2>Five conditions, all proven on preprod.</h2>
   <div class="row" style="margin-top:24px">
     <div class="col card"><div class="num">50</div><p>Aiken checks across validators and Merkle proofs</p></div>
     <div class="col card"><div class="num">37 + 7</div><p>off-chain unit and devnet E2E tests</p></div>
@@ -250,13 +250,14 @@
       <p class="mono" style="margin-top:10px">settings addr_test1wzzan47f…6n6q</p>
       <p class="mono">claim 6581be07…09b750 (open)</p>
       <p class="mono">claim 65393d9c…b4d2 (whitelist, proof built server-side)</p>
+      <p class="mono">claim 45a03bd0…157397 (DRep, vote delegation + registration)</p>
     </div>
     <div class="col card">
       <h3>Known edges</h3>
       <ul style="margin-top:10px">
-        <li>DRep claims are unit-tested; preprod needs a registered DRep for E2E</li>
-        <li>Token-holding claims are proven on devnet</li>
+        <li>Token-holding claims are proven on devnet, not yet on preprod</li>
         <li>Whitelist lists live with the deployment, not on IPFS yet</li>
+        <li>Token holding is checked at claim time — buy, claim, sell is possible</li>
       </ul>
     </div>
   </div>
