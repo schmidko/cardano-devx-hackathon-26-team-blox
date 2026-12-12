@@ -31,6 +31,18 @@ export async function GET(request: Request) {
         try {
           const campaign = await readCampaign(record.address);
           if (campaign === null) {
+            // A brand-new campaign may not be indexed yet. Keep it (and say so)
+            // for ten minutes; only then treat the vault as gone and prune.
+            const ageMs = Date.now() - Date.parse(record.createdAt);
+            if (Number.isFinite(ageMs) && ageMs < 10 * 60_000) {
+              return {
+                address: record.address,
+                name: record.name,
+                createdAt: record.createdAt,
+                conditionKind: record.condition,
+                pending: true,
+              };
+            }
             await removeCampaign(record.address).catch(() => undefined);
             return null;
           }
