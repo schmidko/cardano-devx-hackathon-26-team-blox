@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AdaVaults — pitch</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a1020; --panel: #111a2e; --line: #22304a;
+    --text: #eaf0fb; --muted: #9fb0cc;
+    --teal: #14b8a6; --blue: #3b82f6; --amber: #f59e0b;
+  }
+  html, body { background: var(--bg); color: var(--text);
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Inter, system-ui, sans-serif; }
+  .slide {
+    width: 1280px; height: 720px; position: relative;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 64px 72px 84px; page-break-after: always; overflow: hidden;
+    background: radial-gradient(1200px 600px at 85% -10%, rgba(20,184,166,.14), transparent 60%),
+                radial-gradient(900px 500px at -10% 110%, rgba(59,130,246,.12), transparent 55%),
+                var(--bg);
+  }
+  .slide:last-child { page-break-after: auto; }
+  .kicker { color: var(--teal); font-size: 15px; letter-spacing: .18em; text-transform: uppercase; font-weight: 600; }
+  h1 { font-size: 66px; line-height: 1.02; letter-spacing: -.02em; font-weight: 700; }
+  h2 { font-size: 44px; line-height: 1.08; letter-spacing: -.015em; font-weight: 650; }
+  h3 { font-size: 22px; font-weight: 600; }
+  p, li { font-size: 20px; line-height: 1.5; color: var(--muted); }
+  .lead { font-size: 24px; color: #c9d6ec; }
+  .row { display: flex; gap: 28px; }
+  .col { flex: 1; }
+  .card { background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.015));
+    border: 1px solid var(--line); border-radius: 18px; padding: 24px 26px; }
+  .num { font-size: 40px; font-weight: 700; letter-spacing: -.02em; }
+  .muted { color: var(--muted); }
+  .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 14px; color: #b9c8e2; word-break: break-all; }
+  .top { position: absolute; top: 34px; left: 72px; right: 72px; display: flex; justify-content: space-between;
+    font-size: 14px; color: #6c7f9c; letter-spacing: .08em; text-transform: uppercase; }
+  .footer { position: absolute; bottom: 30px; left: 72px; right: 72px; font-size: 13px; color: #5f7290;
+    display: flex; justify-content: space-between; }
+  ul { list-style: none; }
+  li { position: relative; padding-left: 26px; margin-bottom: 12px; }
+  li:before { content: ""; position: absolute; left: 0; top: 11px; width: 9px; height: 9px; border-radius: 3px;
+    background: linear-gradient(135deg, var(--teal), var(--blue)); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 13px 14px; border-bottom: 1px solid var(--line); font-size: 18px; }
+  th { color: #8ea3c4; font-weight: 600; font-size: 14px; letter-spacing: .1em; text-transform: uppercase; }
+  td:first-child { color: var(--text); font-weight: 600; }
+  td { color: var(--muted); }
+  .shot { width: 100%; border-radius: 14px; border: 1px solid var(--line); display: block; }
+  .tag { display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 14px;
+    border: 1px solid var(--line); color: var(--muted); margin-right: 8px; }
+  .accent { color: var(--teal); }
+  .flow { display: flex; align-items: stretch; gap: 14px; margin-top: 18px; }
+  .step { flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .step .n { color: var(--teal); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
+  .step p { font-size: 15px; margin-top: 6px; }
+  .arrow { align-self: center; color: #4b5f80; font-size: 22px; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide">
+  <div class="top"><span>Team Blox</span><span>Cardano DevX Hackathon 2026</span></div>
+  <div style="margin-top:120px">
+    <div class="kicker">AdaVaults</div>
+    <h1 style="margin-top:18px">Reward vaults that pay people<br>who <span class="accent">prove they delegate</span>.</h1>
+    <p class="lead" style="margin-top:26px; max-width:820px">
+      The claim transaction carries its own proof. No snapshot, no eligibility API,
+      no middleman deciding who deserves the reward.
+    </p>
+    <p style="margin-top:34px" class="mono">adavaults.com &nbsp;·&nbsp; preprod &nbsp;·&nbsp; MIT</p>
+  </div>
+  <div class="footer"><span>Stephan Schmidt</span><span>Dec 2026</span></div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <div class="top"><span>Problem</span><span>02</span></div>
+  <h2>Today a delegation reward is a promise, not a payment.</h2>
+  <div class="row" style="margin-top:36px">
+    <div class="col card"><h3>Snapshot</h3><p style="margin-top:10px">Who was delegating at a block height? An off-chain job decides, usually late, usually wrong for people who moved.</p></div>
+    <div class="col card"><h3>Sybil</h3><p style="margin-top:10px">Wallet lists are copyable. Every campaign pays for the same farms a second time, and the budget thins out.</p></div>
+    <div class="col card"><h3>Trust</h3><p style="margin-top:10px">A server or a spreadsheet holds the list. If it is wrong, nobody can check; if it disappears, the reward is gone.</p></div>
+  </div>
+  <p class="lead" style="margin-top:40px; max-width:1000px">
+    Pools and DReps want distribution, not paperwork — and delegators want to
+    <span class="accent">claim</span>, not to wait for a list to be published.
+  </p>
+  <div class="footer"><span>AdaVaults</span><span>2 / 11</span></div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <div class="top"><span>Insight</span><span>03</span></div>
+  <h2>The proof belongs in the transaction.</h2>
+  <p class="lead" style="margin-top:20px; max-width:1050px">
+    A Cardano transaction already knows who signed it, which certificates it carries,
+    which inputs it spends and which datum it references. That is exactly what an
+    eligibility check needs — so the validator can do it, atomically, at claim time.
+  </p>
+  <div class="row" style="margin-top:34px">
+    <div class="col card"><div class="num">0</div><p>off-chain oracles or snapshot services</p></div>
+    <div class="col card"><div class="num">4</div><p>ways to prove eligibility, one data model</p></div>
+    <div class="col card"><div class="num">32 B</div><p>of whitelist on chain: a Merkle root</p></div>
+  </div>
+  <div class="footer"><span>AdaVaults</span><span>3 / 11</span></div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <div class="top"><span>Product</span><span>04</span></div>
+  <h2>One vault, five ways to be eligible.</h2>
+  <table style="margin-top:24px">
+    <tr><th>Condition</th><th>What the claim proves</th><th>Who uses it</th></tr>
+    <tr><td>Pool delegation</td><td>a delegation certificate to the pool, in this transaction</td><td>stake pools, as a reward for delegators</td></tr>
+    <tr><td>DRep delegation</td><td>a vote-delegation certificate to the DRep</td><td>DReps building voting power</td></tr>
+    <tr><td>Token holding</td><td>an input carrying at least the required amount</td><td>token communities, hold-to-earn</td></tr>
+    <tr><td>Whitelist</td><td>a Merkle path against the root in the datum</td><td>curated drops, partners</td></tr>
+    <tr><td>Open</td><td>nothing — first come, first served until the cap</td><td>airdrop tests, giveaways</td></tr>
+  </table>
+  <div class="footer"><span>AdaVaults</span><span>4 / 11</span></div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <div class="top"><span>It runs</span><span>05</span></div>
+  <h2 style="font-size:38px">Live on preprod: vaults anyone can open and claim.</h2>
+  <img class="shot" src="assets/campaigns-crop.png" style="margin-top:22px; height:auto; max-height:440px; object-fit:contain">
+  <div class="footer"><span>adavaults.com/campaigns — a third, pool-delegation vault sits below</span><span>5 / 11</span></div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <div class="top"><span>The claim</span><span>06</span></div>
+  <h2 style="font-size:38px">The vault tells you what it needs;<br>your wallet proves it.</h2>
+  <div style="display:flex; align-items:center; gap:36px; margin-top:14px">
+    <img class="shot" src="assets/claim-card.png" style="height:430px; width:auto; object-fit:contain">
+    <div>
+      <p class="lead">Reward, claims left, time window and <span class="accent">what the vault still holds</span> — read from the UTxO, not from a database.</p>
+      <p class="lead" style="margin-top:16px">The requirement box tells the claimant what the transaction must prove before the wallet even opens.</p>
+    </div>
+  </div>
+  <div class="footer"><span>Open campaign · 6 ADA still in the vault after one claim</span><span>6 / 11</span></div>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <div class="top"><span>How it works</span><span>07</span></div>
+  <h2>Eight rules, one transaction.</h2>
+  <div class="flow">
+    <div class="step"><div class="n">1</div><p>Wallet connects; the app builds an <b>unsigned</b> transaction.</p></div>
+    <div class="step" style="flex:0 0 24px; background:none; border:none; padding:0"></div>
+    <div class="step"><div class="n">2</div><p>The wallet signs. Keys never reach the server.</p></div>
+    <div class="step" style="flex:0 0 24px; background:none; border:none; padding:0"></div>
+    <div class="step"><div class="n">3</div><p>The validator checks identity, window, pause, cap, eligibility, one-claim-per-key, continuation, payout.</p></div>
+    <div class="step" style="flex:0 0 24px; background:none; border:none; padding:0"></div>
+    <div class="step"><div class="n">4</div><p>The vault continues with the claimant recorded — state moves forward without an indexer.</p></div>
+  </div>
+  <div class="row" style="margin-top:34px">
+    <div class="col card"><h3 class="accent">The chain decides</h3><p style="margin-top:8px">Eligibility and payout are validated on chain against the vault's datum.</p></div>
+    <div class="col card"><h3 class="accent">The database is a directory</h3><p style="margin-top:8px">Names and whitelist leaves only. It can refuse a listing, never a payment.</p></div>
+    <div class="col card"><h3 class="accent">The creator keeps control</h3><p style="margin-top:8px">Close and withdraw are separate rules with their own guards.</p></div>
+  </div>
+  <div class="footer"><span>AdaVaults</span><span>7 / 11</span></div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <div class="top"><span>Whitelist</span><span>08</span></div>
+  <h2>1,000 addresses, 32 bytes on chain.</h2>
+  <p class="lead" style="margin-top:16px; max-width:980px">
+    The creator pastes addresses; they become a Merkle tree. Only its root goes into
+    the datum. A claim sends a sibling path, the validator recomputes the root.
+  </p>
+  <div class="row" style="margin-top:30px">
+    <div class="col card">
+      <h3>On chain</h3>
+      <p class="mono" style="margin-top:10px">root = 0x… 32 bytes</p>
+      <p style="margin-top:8px">Same root for every claimant; nothing else is published.</p>
+    </div>
+    <div class="col card">
+      <h3>Off chain</h3>
+      <p style="margin-top:10px">The leaves, in tree order — one row per campaign, per network.</p>
+      <p style="margin-top:8px">Whoever holds them can rebuild the whole tree; a wrong copy cannot produce a valid proof.</p>
+    </div>
+    <div class="col card">
+      <h3>At claim time</h3>
+      <p class="mono" style="margin-top:10px">H(H(a‖b) ‖ H(c‖d)) == root</p>
+      <p style="margin-top:8px">The server derives the path, the wallet signs, the script verifies.</p>
+    </div>
+  </div>
+  <div class="footer"><span>Positional proofs, hashed leaves, wrong index rejected</span><span>8 / 11</span></div>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <div class="top"><span>Architecture</span><span>09</span></div>
+  <h2>Small surface, clear authority.</h2>
+  <div class="row" style="margin-top:26px">
+    <div class="col card">
+      <h3>On chain</h3>
+      <ul style="margin-top:12px">
+        <li>Campaign vault + identity NFT</li>
+        <li>8 claim rules, 3 creator actions</li>
+        <li>One-shot minting policy</li>
+        <li>contracts-library Settings (pause)</li>
+      </ul>
+    </div>
+    <div class="col card">
+      <h3>Off chain</h3>
+      <ul style="margin-top:12px">
+        <li>Next.js app: UI + unsigned-tx routes</li>
+        <li>Postgres: names, whitelist leaves</li>
+        <li>Blockfrost-compatible provider (Demeter)</li>
+        <li>Docker image, nginx vhost, Let's Encrypt</li>
+      </ul>
+    </div>
+    <div class="col card">
+      <h3>Nothing else</h3>
+      <ul style="margin-top:12px">
+        <li>No snapshot job</li>
+        <li>No eligibility oracle</li>
+        <li>No custodian</li>
+        <li>No key on the server</li>
+      </ul>
+    </div>
+  </div>
+  <p class="lead" style="margin-top:28px">
+    <span class="accent">The database is a directory, not an authority.</span>
+    Every claim is checked against the campaign datum on chain.
+  </p>
+  <div class="footer"><span>AdaVaults</span><span>9 / 11</span></div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <div class="top"><span>Evidence</span><span>10</span></div>
+  <h2>Deployed, tested, and honest about the edges.</h2>
+  <div class="row" style="margin-top:24px">
+    <div class="col card"><div class="num">50</div><p>Aiken checks across validators and Merkle proofs</p></div>
+    <div class="col card"><div class="num">37 + 7</div><p>off-chain unit and devnet E2E tests</p></div>
+    <div class="col card"><div class="num">66</div><p>frontend tests, including the Postgres contract</p></div>
+  </div>
+  <div class="row" style="margin-top:22px">
+    <div class="col card">
+      <h3>On preprod</h3>
+      <p class="mono" style="margin-top:10px">settings addr_test1wzzan47f…6n6q</p>
+      <p class="mono">claim 6581be07…09b750 (open)</p>
+      <p class="mono">claim 65393d9c…b4d2 (whitelist, proof built server-side)</p>
+    </div>
+    <div class="col card">
+      <h3>Known edges</h3>
+      <ul style="margin-top:10px">
+        <li>DRep claims are unit-tested; preprod needs a registered DRep for E2E</li>
+        <li>Token-holding claims are proven on devnet</li>
+        <li>Whitelist lists live with the deployment, not on IPFS yet</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>Reproduce: just build &amp;&amp; just test</span><span>10 / 11</span></div>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <div class="top"><span>Business model</span><span>11</span></div>
+  <h2>1 % of the reward, capped at 25 ADA.</h2>
+  <div class="row" style="margin-top:30px">
+    <div class="col card">
+      <h3>What it costs</h3>
+      <p style="margin-top:10px">Charged once, in the create transaction: a normal output, no custody, no subscription.</p>
+      <table style="margin-top:14px">
+        <tr><td>100 ADA drop</td><td class="accent">free</td></tr>
+        <tr><td>1,000 ADA</td><td>10 ADA</td></tr>
+        <tr><td>5,000 ADA</td><td>25 ADA (cap)</td></tr>
+      </table>
+    </div>
+    <div class="col card">
+      <h3>What it covers</h3>
+      <p style="margin-top:10px">One Blockfrost port, one small VPS, one Postgres ≈ <b>60 ADA/month</b>.</p>
+      <p style="margin-top:12px">Break-even at ~6,000 ADA of funded rewards per month — six mid-size campaigns.</p>
+      <p style="margin-top:12px" class="muted">Not a business to get rich from. A fee small enough that a community drop stays free, and that scales with the campaign that benefits.</p>
+    </div>
+  </div>
+  <p class="lead" style="margin-top:26px">Later: white-label claim pages for pools, so the reward lands on their own site.</p>
+  <div class="footer"><span>Team Blox · Stephan Schmidt · github.com/schmidko</span><span>11 / 11</span></div>
+</section>
+
+</body>
+</html>

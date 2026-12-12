@@ -187,6 +187,12 @@ enough that a community drop stays free, and it scales with the campaign that
 benefits from it. Optional later: white-label vault pages for pools that want the
 claim link on their own site.
 
+## Pitch
+
+[`deploy/pitch/AdaVaults-pitch.pdf`](deploy/pitch/AdaVaults-pitch.pdf) — 11 slides:
+problem, the in-transaction proof, the live preprod deployment, architecture,
+evidence, and the fee model. The source is `deploy/pitch/deck.html`.
+
 ## Licence and independence
 
 MIT (see [LICENSE](LICENSE)). This project is an independent hackathon entry by
