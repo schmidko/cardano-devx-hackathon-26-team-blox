@@ -85,12 +85,13 @@ async function db(): Promise<Pool> {
 export async function upsertCampaign(record: CampaignRecord): Promise<void> {
   const client = await db();
   await client.query(
+    // Insert-only: a name is written once, when the campaign is created. Reusing
+    // DO UPDATE would let a later build overwrite an existing row — which is what
+    // happens when the same seed UTxO is still visible to the indexer and two
+    // builds derive the same address.
     `INSERT INTO campaigns (environment, address, name, condition, reward_unit, creator)
      VALUES ($1, $2, $3, $4, $5, $6)
-     ON CONFLICT (environment, address) DO UPDATE
-       SET name = EXCLUDED.name,
-           condition = EXCLUDED.condition,
-           reward_unit = EXCLUDED.reward_unit`,
+     ON CONFLICT (environment, address) DO NOTHING`,
     [environment(), record.address, record.name, record.condition, record.rewardUnit, record.creator],
   );
 }
