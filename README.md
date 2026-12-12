@@ -104,11 +104,12 @@ On chain, all parameters the campaign validators read:
 
 | What | Value |
 |---|---|
-| Settings (contracts-library) | `addr_test1…` — launched in tx `d86e37afeeae5e6624f28dab7233fab50e8d850c58601f18c4858c09b8063a75` |
+| Settings (contracts-library) | `addr_test1wzzan47fs0fgys2yaj0w8g6qxf4czz7pcue76ugxp5cfd4gjw6n6q` — policy `85d9d7c983d2824144ec9ee3a340326b810bc1c733ed71060d3096d5`, launched in tx `d86e37afeeae5e6624f28dab7233fab50e8d850c58601f18c4858c09b8063a75` |
 | Campaign `Open airdrop demo` | `addr_test1wpnc4yejnf2hjxh4lyu76uplptdg5esq7hhtea68wz55xusqdpw4z` |
 | Campaign `Whitelist demo` | `addr_test1wqrdt4gkxz50naj3ukje8efqs0v0qtkq2r8u4t6kzqf22gsgahkej` |
 | Campaign `Pool delegation demo` | `addr_test1wr7vyyg2gcdgnrfvusrspe3jvw5sp05m3pnxgd8407pzxygqr9w86` |
-| First claim (open campaign) | tx `6581be07286184dfc23dc405d254fea000c95bfe51dcb116563445edbf09b750` |
+| Claim, open campaign | tx `6581be07286184dfc23dc405d254fea000c95bfe51dcb116563445edbf09b750` (8 → 6 ADA) |
+| Claim, whitelist campaign | tx `65393d9ceff8dd1a3e88221e708fe991f368f709d61ebdb80bb6fdd116fdb4d2` (8 → 5 ADA, proof built server-side) |
 
 The Settings deployment record lives in `off-chain/settings.json` (gitignored)
 and is mounted into the container; the campaign directory lives in Postgres.
