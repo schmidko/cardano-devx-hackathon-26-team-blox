@@ -122,6 +122,29 @@ export async function listCampaigns(): Promise<CampaignRecord[]> {
   }));
 }
 
+export async function getCampaign(address: string): Promise<CampaignRecord | null> {
+  const client = await db();
+  const result = await client.query<{
+    address: string; name: string; condition: string; reward_unit: string;
+    creator: string; created_at: Date;
+  }>(
+    `SELECT address, name, condition, reward_unit, creator, created_at
+       FROM campaigns WHERE environment = $1 AND address = $2`,
+    [environment(), address],
+  );
+  const row = result.rows[0];
+  return row === undefined
+    ? null
+    : {
+        address: row.address,
+        name: row.name,
+        condition: row.condition,
+        rewardUnit: row.reward_unit,
+        creator: row.creator,
+        createdAt: row.created_at.toISOString(),
+      };
+}
+
 export async function removeCampaign(address: string): Promise<void> {
   const client = await db();
   await client.query('DELETE FROM campaigns WHERE environment = $1 AND address = $2', [

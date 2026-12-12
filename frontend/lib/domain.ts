@@ -54,6 +54,8 @@ export interface Campaign {
   closed?: boolean;
   /** Assets currently in the vault (remaining reward), from chain mode. */
   vaultAssets?: Array<{ unit: string; quantity: string }>;
+  /** Lovelace in the vault, from chain mode. */
+  vaultLovelace?: string;
   /** Created by the wallet this browser knows about (informational only). */
   mine?: boolean;
   /**

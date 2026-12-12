@@ -274,16 +274,18 @@ export function wireToCampaign(wire: WireCampaign, name?: string): Campaign {
     contractAddress: wire.address,
     closed: datum.closed,
     vaultAssets: wire.assets,
+    vaultLovelace: wire.lovelace,
   };
 }
 
 async function fetchCampaign(address: string, name?: string): Promise<Campaign> {
   const response = await fetch(`/api/campaign?address=${encodeURIComponent(address)}`);
-  const body = (await response.json()) as WireCampaign | { error?: string };
+  const body = (await response.json()) as (WireCampaign & { name?: string }) | { error?: string };
   if (!response.ok) {
     throw new Error('error' in body ? body.error ?? 'chain read failed' : 'chain read failed');
   }
-  return wireToCampaign(body as WireCampaign, name);
+  const wire = body as WireCampaign & { name?: string };
+  return wireToCampaign(wire, name ?? wire.name);
 }
 
 export const chainAdapter: CampaignAdapter = {

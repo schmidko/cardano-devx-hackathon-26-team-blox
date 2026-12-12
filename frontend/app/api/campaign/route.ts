@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readCampaign, toWire } from '@/lib/chain';
+import { getCampaign } from '@/lib/store';
 
 /**
  * GET /api/campaign?address=addr_test…
@@ -18,7 +19,9 @@ export async function GET(request: Request) {
     if (campaign === null) {
       return NextResponse.json({ error: 'no campaign at this address' }, { status: 404 });
     }
-    return NextResponse.json(toWire(campaign));
+    // The chain does not know the display name; the directory does.
+    const record = await getCampaign(address).catch(() => null);
+    return NextResponse.json({ ...toWire(campaign), name: record?.name });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
     return NextResponse.json({ error: message }, { status: 502 });

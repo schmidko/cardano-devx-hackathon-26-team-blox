@@ -135,12 +135,7 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
       : `${campaign.reward.policyId ?? ''}${campaign.reward.assetName ?? ''}`;
   const remaining =
     campaign.reward.unit === 'lovelace'
-      ? campaign.vaultAssets === undefined
-        ? undefined
-        : String(
-            campaign.vaultAssets.find((asset) => asset.unit === 'lovelace')?.quantity ??
-              '0',
-          )
+      ? campaign.vaultLovelace
       : campaign.vaultAssets?.find((asset) => asset.unit === rewardUnit)?.quantity;
 
   return (
