@@ -149,13 +149,13 @@
 <!-- 7 -->
 <section class="slide">
   <div class="top"><span>How it works</span><span>07</span></div>
-  <h2>Eight rules, one transaction.</h2>
+  <h2>Nine rules, one transaction.</h2>
   <div class="flow">
     <div class="step"><div class="n">1</div><p>Wallet connects; the app builds an <b>unsigned</b> transaction.</p></div>
     <div class="step" style="flex:0 0 24px; background:none; border:none; padding:0"></div>
     <div class="step"><div class="n">2</div><p>The wallet signs. Keys never reach the server.</p></div>
     <div class="step" style="flex:0 0 24px; background:none; border:none; padding:0"></div>
-    <div class="step"><div class="n">3</div><p>The validator checks identity, window, pause, cap, eligibility, one-claim-per-key, continuation, payout.</p></div>
+    <div class="step"><div class="n">3</div><p>The validator checks identity, window, pause, cap, eligibility, one-claim-per-key, continuation, payout — and that the wallet holds 5 ADA.</p></div>
     <div class="step" style="flex:0 0 24px; background:none; border:none; padding:0"></div>
     <div class="step"><div class="n">4</div><p>The vault continues with the claimant recorded — state moves forward without an indexer.</p></div>
   </div>
@@ -248,9 +248,7 @@
     <div class="col card">
       <h3>On preprod</h3>
       <p class="mono" style="margin-top:10px">settings addr_test1wzzan47f…6n6q</p>
-      <p class="mono">claim 6581be07…09b750 (open)</p>
-      <p class="mono">claim 65393d9c…b4d2 (whitelist, proof built server-side)</p>
-      <p class="mono">claim 45a03bd0…157397 (DRep)</p>
+      <p class="mono">claim 823feaf2…aed5bf (open, floor enforced)</p>
     </div>
     <div class="col card">
       <h3>Known edges</h3>

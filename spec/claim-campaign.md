@@ -132,7 +132,12 @@ pub type CampaignAction {
    paid to a single output whose address the claimant controls; the continuation
    keeps the same address, the same NFT and an otherwise byte-identical datum
    except `claimed`.
-8. **No leakage of other assets.** The continuation carries every non-reward
+8. **Spam floor.** The claimer spends at least one input of their own — matched on
+   the payment credential, or on the stake credential of a base address for
+   delegation conditions — worth at least 5 ADA. It is a cost of entry, not a
+   Sybil proof: the ADA returns as change.
+
+9. **No leakage of other assets.** The continuation carries every non-reward
    asset that was in the input.
 
 `Close` must satisfy: creator credential satisfied; the campaign is not already

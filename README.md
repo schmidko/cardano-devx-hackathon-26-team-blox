@@ -44,12 +44,14 @@ Postgres on the same host.
 | Settings policy | `85d9d7c983d2824144ec9ee3a340326b810bc1c733ed71060d3096d5` |
 | Settings launch tx | `d86e37afeeae5e6624f28dab7233fab50e8d850c58601f18c4858c09b8063a75` |
 | Campaign NFT policy (per campaign, one-shot) | derived from the funding UTxO, e.g. `08663ab631801b3dae7411c97633dd6ffbb341360094d79c0da83aed` |
-| `Open airdrop demo` | `addr_test1wpnc4yejnf2hjxh4lyu76uplptdg5esq7hhtea68wz55xusqdpw4z` |
-| `Whitelist demo` | `addr_test1wqrdt4gkxz50naj3ukje8efqs0v0qtkq2r8u4t6kzqf22gsgahkej` |
-| `Pool delegation demo` | `addr_test1wr7vyyg2gcdgnrfvusrspe3jvw5sp05m3pnxgd8407pzxygqr9w86` |
-| `DRep delegation demo` | `addr_test1wzpzcn7x8099sn7sf446669hpv7ank9hs9h95y2658tc53crayvwf` |
-| Claim, open campaign | `6581be07286184dfc23dc405d254fea000c95bfe51dcb116563445edbf09b750` |
-| Claim, whitelist campaign | `65393d9ceff8dd1a3e88221e708fe991f368f709d61ebdb80bb6fdd116fdb4d2` |
+| `Open airdrop demo` | `addr_test1wrt8utqnw375zfz0n4gw0gtghte46gf9seutl2pxxck9lksv4flak` |
+| `Whitelist demo` | `addr_test1wzcp28tw0rn9z54d6f3rsuy3zdjhey09jac8nz3rdw5490cmfwtdh` |
+| `Pool delegation demo` | `addr_test1wrxfg7jr0u82vxu8hkgp4pk2hfhrkvphq7jm8anfk024uagf4l6vk` |
+| `DRep delegation demo` | `addr_test1wr9nc9tc25wt0jaq7sgujny27weuwx6dk6qzah0y5gmhufsramw77` |
+| Claim, open campaign | `823feaf22092e3566ad0f68ea71295fd2dff6061e0ee5b3f1f3250e4f8aed5bf` (8 → 6 ADA, with the spam floor in force) |
+
+The four campaigns were recreated when the spam floor changed the script hash;
+earlier deployments of the same contracts are in the git history.
 
 The Settings deployment record (`off-chain/settings.json`) is gitignored; it is
 created per network with `just -f off-chain/Justfile settings-init` and mounted
@@ -170,6 +172,9 @@ keep the generated gift-card example building. Work done during the hackathon:
 - The Merkle library hashes leaves before combining them, binds siblings to
   positions (no sorted pairs), and rejects wrong index, missing, extra and
   tampered siblings in its tests.
+- Every claim requires an input of the claimer worth at least 5 ADA. It is a spam
+  floor, not a Sybil proof — the ADA returns as change, so a funded attacker can
+  still claim; it stops scripted wallet farming and junk claims.
 
 ## Costs and business model
 
