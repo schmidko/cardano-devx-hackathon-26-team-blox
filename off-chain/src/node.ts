@@ -42,7 +42,12 @@ export type ChainProvider = BlockfrostProvider | YaciProvider;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
-  | { kind: "blockfrost"; url: string };
+  /**
+   * `projectId` is the Blockfrost `project_id` header. Mesh's URL constructor
+   * sends no auth header, which hosted endpoints (Demeter) require — so the key
+   * travels beside the URL and is attached when the provider is created.
+   */
+  | { kind: "blockfrost"; url: string; projectId?: string };
 
 export type GiftCardEnv = {
   network: Network;
@@ -126,14 +131,20 @@ export function loadProviderEnv(
 
   // 2. An explicit endpoint — lets a reviewer point us at their own Blockfrost
   //    project (or any compatible host) without changing code.
-  const explicitUrl = (process.env.BLOCKFROST_URL ?? "").trim();
+  const explicitUrl = (process.env.BLOCKFROST_URL ?? "").trim().replace(/\/+$/, "");
   if (explicitUrl) {
+    // Hosted endpoints such as Demeter require the key as a `project_id` header,
+    // which Mesh's URL constructor does not send: carry it alongside the URL.
+    const projectKey =
+      (process.env.DEMETER_API_KEY ?? "").trim() ||
+      (process.env.BLOCKFROST_API_KEY ?? "").trim() ||
+      undefined;
     return {
       ok: true,
       env: {
         network,
         networkId: NETWORK_IDS[network],
-        provider: { kind: "blockfrost", url: explicitUrl },
+        provider: { kind: "blockfrost", url: explicitUrl, projectId: projectKey },
       },
     };
   }
@@ -189,8 +200,22 @@ export function createProvider(config: ProviderConfig): ChainProvider {
       ? new YaciProvider(config.url, config.adminUrl)
       : new YaciProvider(config.url);
   }
-  // A URL (not a project id) selects Mesh's custom-endpoint mode.
-  return new BlockfrostProvider(config.url);
+  // A URL (not a project id) selects Mesh's custom-endpoint mode. That mode
+  // sends no `project_id` header, so attach the key when we have one — without
+  // it a hosted endpoint answers 401.
+  const provider = new BlockfrostProvider(config.url);
+  if (config.projectId !== undefined && config.projectId !== "") {
+    const internal = provider as unknown as {
+      _axiosInstance?: { defaults: { headers: Record<string, unknown> } };
+    };
+    if (internal._axiosInstance !== undefined) {
+      internal._axiosInstance.defaults.headers.common = {
+        ...(internal._axiosInstance.defaults.headers.common ?? {}),
+        project_id: config.projectId,
+      };
+    }
+  }
+  return provider;
 }
 
 /**
