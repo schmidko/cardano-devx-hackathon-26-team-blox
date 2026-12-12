@@ -43,7 +43,7 @@ Postgres on the same host.
 | Settings (contracts-library) | `addr_test1wzzan47fs0fgys2yaj0w8g6qxf4czz7pcue76ugxp5cfd4gjw6n6q` |
 | Settings policy | `85d9d7c983d2824144ec9ee3a340326b810bc1c733ed71060d3096d5` |
 | Settings launch tx | `d86e37afeeae5e6624f28dab7233fab50e8d850c58601f18c4858c09b8063a75` |
-| Campaign NFT policy (per campaign, one-shot) | derived from the funding UTxO, e.g. `08663ab631801b3dae7411c97633dd6ffbb341360094d79c0da83aed` |
+| Campaign NFT policies (one-shot, one per campaign) | `Open airdrop demo` `44386dbd0327f69fff45fa103194271aaa9d0a2dd9c119bcf485f83d` · `Whitelist demo` `035e3eb82c746fffbd71ab65db240f61afd49b15741672fde87eee75` · `Pool delegation demo` `f9d51807b7b37c77003d150e92cc9a91c9ac3cd0e31cfa84e9a5dc36` · `DRep delegation demo` `1e462ee4dcc35b938b53990d1334d28497d4e3a253581f8689faf474` · `No-floor giveaway` `9740f94d49cd81521c61381f70a0d9ebef0cd4dda2c629e20f51c7b1` |
 | `Open airdrop demo` | `addr_test1wr3d2y7jr9274wvqfk0k50jdf0hwaerkjg2q4t28dma3t4q5jme8n` — floor 5 ADA |
 | `Whitelist demo` | `addr_test1wqkrcekdqu7lgjxr5ucgylr3phfmtjy753zz95m0jtx0e3gg7anft` — floor 5 ADA |
 | `Pool delegation demo` | `addr_test1wzh6lcgc7nd252vy79pc6360k3lt27plu4v7c9ym6kvjd4sc7nm9j` — floor 5 ADA |
