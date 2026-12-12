@@ -20,7 +20,11 @@ API_URL="http://localhost:8080/api/v1/"
 LOG=".yaci-devnet.log"
 # Written by the npm `yaci-devkit` wrapper; a later `yaci-devkit` run kills the
 # PID it names.
-YACI_PIDFILE="$HOME/.yaci-cli/yaci-cli.pid"
+# Yaci puts its node socket under its CLI home. macOS caps a Unix socket path at
+# ~104 bytes, and a deep $HOME blows that: keep the state dir short unless the
+# caller chose one.
+export YACI_CLI_HOME="${YACI_CLI_HOME:-${TMPDIR:-/tmp}/yaci-devnet-test}"
+YACI_PIDFILE="$YACI_CLI_HOME/yaci-cli.pid"
 
 if ! command -v yaci-devkit >/dev/null 2>&1; then
   if [ -n "${CARDANO_INIT_REQUIRE_DEVNET:-}" ]; then
