@@ -35,7 +35,9 @@ suite('comfort store (Postgres)', () => {
     expect(row?.condition).toBe('open');
   });
 
-  it('updates on conflict instead of duplicating', async () => {
+  it('keeps the first name when the same address is written twice', async () => {
+    // Two builds racing on a stale seed UTxO derive the same address; the second
+    // must not rename the campaign that already exists.
     const store = await import('./store');
     await store.upsertCampaign({
       address,
@@ -48,7 +50,7 @@ suite('comfort store (Postgres)', () => {
 
     const rows = await store.listCampaigns();
     expect(rows.filter((candidate) => candidate.address === address)).toHaveLength(1);
-    expect(rows.find((candidate) => candidate.address === address)?.name).toBe('Renamed drop');
+    expect(rows.find((candidate) => candidate.address === address)?.name).toBe('Store test drop');
   });
 
   it('keeps environments apart', async () => {
