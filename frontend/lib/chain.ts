@@ -56,9 +56,16 @@ async function isStakeRegistered(
 ): Promise<boolean | null> {
   try {
     const stakeAddress = serializeRewardAddress(stakeKeyHash, false, networkId);
-    const account = (await fetcher.get(`accounts/${stakeAddress}`)) as unknown;
-    return account !== null && account !== undefined;
-  } catch {
+    // Blockfrost answers for every stake address it has seen, with a `registered`
+    // flag — the existence of the account says nothing about registration.
+    const account = (await fetcher.get(`accounts/${stakeAddress}`)) as
+      | { registered?: boolean }
+      | null;
+    if (account === null || account === undefined) return false;
+    return account.registered === true;
+  } catch (cause) {
+    const status = (cause as { response?: { status?: number } }).response?.status;
+    if (status === 404) return false;
     return null;
   }
 }
