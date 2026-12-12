@@ -4,7 +4,8 @@
 # Long-running mode lives here, not at the top level: AGENTS.md keeps `dev`
 # per-component so the aggregated targets stay terminal (build/test/clean).
 #
-#   just -f frontend/Justfile dev     # http://localhost:6222
+#   just -f frontend/Justfile dev       # http://localhost:6222, demo mode
+#   just -f frontend/Justfile dev-chain # same, reading the chain from .env
 #
 # `build` runs a production build (which also typechecks). `test` runs the unit
 # tests. Neither needs a chain, a key, or the blueprint to be present: the
@@ -35,3 +36,9 @@ start: _install
 
 clean:
     rm -rf .next .next-dev node_modules tsconfig.tsbuildinfo next-env.d.ts
+
+# Chain mode in one command: the UI talks to whatever the root .env resolves to
+# (a devnet, or preprod through DEMETER_API_KEY / BLOCKFROST_URL).
+dev-chain: _install
+    @echo '▶ frontend · dev · chain mode · http://localhost:6222'
+    @NEXT_PUBLIC_CLAIM_MODE=chain npm run dev
