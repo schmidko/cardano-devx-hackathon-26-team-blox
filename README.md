@@ -108,6 +108,11 @@ docker run -d --name adavaults-web --restart unless-stopped \
   -e DEMETER_API_KEY=*** adavaults
 ```
 
+The Settings deployment created by `just -f off-chain/Justfile settings-init` is
+mounted into the container (`-v ./off-chain/settings.json:/repo/off-chain/settings.json:ro`):
+it is per network and changes when the campaign rules change, so it must not be
+baked into the image.
+
 `deploy/nginx-adavaults.conf` is the vhost that fronts it; `certbot --nginx` adds
 TLS. `NEXT_PUBLIC_CLAIM_MODE` is a **build** argument (Next inlines it), so a demo
 image and a chain image are two builds from the same source.

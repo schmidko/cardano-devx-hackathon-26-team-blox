@@ -44,6 +44,11 @@ services:
       BLOCKFROST_URL: ${BLOCKFROST_URL:-}
     ports:
       - '127.0.0.1:6222:6222'
+    volumes:
+      # The Settings deployment is created per network with
+      # `just -f off-chain/Justfile settings-init`; the app only reads it, so it
+      # is mounted instead of baked into the image.
+      - ./off-chain/settings.json:/repo/off-chain/settings.json:ro
     depends_on:
       db:
         condition: service_healthy
