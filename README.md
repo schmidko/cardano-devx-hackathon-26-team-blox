@@ -125,8 +125,10 @@ docker compose up -d db     # postgres:16 with a volume
 | `frontend` (66) | domain maths, adapters, wallet detection, Postgres store contract |
 
 The devnet E2E tests skip when Yaci DevKit is absent, so `just test` stays green
-without it. `spec/claim-campaign.md` is the normative description, including a
-coverage table for each condition.
+without it. With a devnet the full run takes around ten minutes — the gift-card
+pause test waits for the devnet to cross an epoch boundary — and it needs ports
+8080, 8090, 10000 and 3001 free. `spec/claim-campaign.md` is the normative
+description, including a coverage table for each condition.
 
 ## Repository map
 
