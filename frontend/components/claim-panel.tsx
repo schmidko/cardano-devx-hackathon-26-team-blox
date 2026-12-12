@@ -179,7 +179,22 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
           <Progress percent={progressPercent(campaign)} size="small" />
         </div>
 
-        <Alert type="info" showIcon message="Requirement" description={conditionLabel(campaign.condition)} />
+        <Alert
+          type="info"
+          showIcon
+          message="Requirement"
+          description={
+            <Space direction="vertical" size={4}>
+              <span>{conditionLabel(campaign.condition)}</span>
+              {campaign.minHolderAda !== undefined && BigInt(campaign.minHolderAda) > 0n && (
+                <Text type="secondary" style={{ fontSize: 13 }}>
+                  Your wallet needs at least{' '}
+                  {formatUnits(campaign.minHolderAda, 6)} ADA in one input to claim.
+                </Text>
+              )}
+            </Space>
+          }
+        />
 
         {campaign.paused && (
           <Alert

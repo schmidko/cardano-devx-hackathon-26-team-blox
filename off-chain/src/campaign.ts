@@ -50,6 +50,11 @@ export interface CampaignDatum {
   condition: Condition;
   /** 32-byte Merkle root; empty string unless the condition is allowlist. */
   root: Hex;
+  /**
+   * Lovelace the claiming wallet must spend in one of its own inputs. Set by the
+   * creator at funding time; `0n` disables the floor.
+   */
+  minHolderAda: bigint;
 }
 
 export type CampaignAction =
@@ -100,6 +105,7 @@ export function campaignDatumData(datum: CampaignDatum): Data {
     bool(datum.closed),
     conditionData(datum.condition),
     datum.root,
+    BigInt(datum.minHolderAda),
   ]);
 }
 
@@ -328,6 +334,7 @@ export function decodeCampaignDatum(data: unknown): CampaignDatum {
     closed: rawConstr(fields[7]).alternative === 1,
     condition: decodeCondition(fields[8]),
     root: rawBytes(fields[9]),
+    minHolderAda: rawInt(fields[10]),
   };
 }
 

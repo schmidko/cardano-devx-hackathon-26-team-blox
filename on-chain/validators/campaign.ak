@@ -38,11 +38,6 @@ use protocol_settings
 // ---------------------------------------------------------------- types ------
 
 /// What is paid out, per successful claim.
-/// Spam floor: the claiming wallet must spend an input of its own worth at least
-/// this much lovelace. Not a Sybil proof — the ADA returns as change — but it
-/// makes scripted wallet farming cost something and keeps junk claims out.
-const min_holder_ada = 5_000_000
-
 pub type Reward {
   Lovelace
   Token { policy: PolicyId, name: AssetName }
@@ -74,6 +69,10 @@ pub type CampaignDatum {
   condition: Condition,
   /// 32-byte Merkle root of the whitelist; ignored unless `condition` is `AllowList`.
   root: ByteArray,
+  /// Lovelace the claiming wallet must spend in one of its own inputs. Set by the
+  /// creator at funding time; 0 disables the floor. A cost of entry, not a Sybil
+  /// proof — the ADA returns as change.
+  min_holder_ada: Int,
 }
 
 pub type CampaignAction {
@@ -349,7 +348,7 @@ fn validate_claim(
     && datum_ok
     && nft_ok
     && paid
-    && holds_min_ada(inputs, claimer, min_holder_ada)
+    && holds_min_ada(inputs, claimer, datum.min_holder_ada)
 }
 
 
@@ -559,6 +558,9 @@ const test_token_name: AssetName = #"484f4c44"
 
 const test_reserve: Int = 2_000_000
 
+/// Default spam floor in the fixtures; tests override it through the datum.
+const test_min_holder: Int = 5_000_000
+
 fn vault_address() -> Address {
   address.from_script(test_nft_policy)
 }
@@ -579,6 +581,7 @@ fn base_datum(condition: Condition) -> CampaignDatum {
     closed: False,
     condition,
     root: "",
+    min_holder_ada: test_min_holder,
   }
 }
 
@@ -903,13 +906,29 @@ test fail_with_wrong_drep() fail {
 }
 
 test success_when_the_wallet_holds_exactly_the_floor() {
-  claim_tx_holding(pool_datum(), 1500, nft_value(8_000_000), [pool_certificate()], nft_value(vault_ada), min_holder_ada)
+  claim_tx_holding(pool_datum(), 1500, nft_value(8_000_000), [pool_certificate()], nft_value(vault_ada), test_min_holder)
     |> with_settings(False)
     |> run_claim
 }
 
 test fail_when_the_wallet_holds_less_than_the_floor() fail {
-  claim_tx_holding(pool_datum(), 1500, nft_value(8_000_000), [pool_certificate()], nft_value(vault_ada), min_holder_ada - 1)
+  claim_tx_holding(pool_datum(), 1500, nft_value(8_000_000), [pool_certificate()], nft_value(vault_ada), test_min_holder - 1)
+    |> with_settings(False)
+    |> run_claim
+}
+
+test success_when_the_campaign_sets_no_floor() {
+  // A campaign created with `min_holder_ada: 0` accepts a claimer with almost no
+  // ADA — the floor is a per-campaign choice, not a protocol constant.
+  let datum = CampaignDatum { ..pool_datum(), min_holder_ada: 0 }
+  claim_tx_holding(datum, 1500, nft_value(8_000_000), [pool_certificate()], nft_value(vault_ada), 1)
+    |> with_settings(False)
+    |> run_claim
+}
+
+test fail_when_the_campaign_asks_for_more_than_the_wallet_holds() fail {
+  let datum = CampaignDatum { ..pool_datum(), min_holder_ada: 50_000_000 }
+  claim_tx_holding(datum, 1500, nft_value(8_000_000), [pool_certificate()], nft_value(vault_ada), 10_000_000)
     |> with_settings(False)
     |> run_claim
 }

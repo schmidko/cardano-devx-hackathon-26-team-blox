@@ -84,6 +84,8 @@ interface FormValues {
   rewardUnit: string;
   amount: string;
   maxClaims: number;
+  /** ADA the claiming wallet must hold; stored as lovelace in the datum. */
+  minHolderAda: number;
   window: [Dayjs, Dayjs];
 }
 
@@ -192,6 +194,8 @@ export function CampaignForm() {
           assetName: paysAda ? undefined : (rewardToken?.assetName ?? undefined),
         },
         maxClaims: values.maxClaims,
+        // The floor is a per-campaign choice: 0 disables it.
+        minHolderAda: toRawUnits(String(values.minHolderAda ?? 0), 6),
         startsAt: values.window[0].toISOString(),
         endsAt: values.window[1].toISOString(),
       };
@@ -223,6 +227,7 @@ export function CampaignForm() {
           kind: 'pool',
           rewardUnit: 'lovelace',
           maxClaims: 100,
+          minHolderAda: 5,
           window: [dayjs().startOf('hour'), dayjs().add(7, 'day').endOf('day')],
         }}
         onFinish={submit}
@@ -365,6 +370,19 @@ export function CampaignForm() {
             style={{ minWidth: 160 }}
           >
             <InputNumber min={1} max={100000} style={{ width: '100%' }} />
+          </Form.Item>
+
+          <Form.Item
+            name="minHolderAda"
+            label={
+              <FieldLabel hint="The claiming wallet must spend an input of its own worth at least this much ADA. It is a cost of entry, not a Sybil proof — the ADA comes back as change. 0 turns the floor off.">
+                Min. ADA per claimer
+              </FieldLabel>
+            }
+            rules={[{ required: true }]}
+            style={{ minWidth: 150 }}
+          >
+            <InputNumber min={0} max={100000} step={1} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
 

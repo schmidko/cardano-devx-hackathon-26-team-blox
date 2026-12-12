@@ -40,6 +40,7 @@ const datum: CampaignDatum = {
   closed: false,
   condition: { kind: 'pool', poolId: '55'.repeat(28) },
   root: '',
+  minHolderAda: 5_000_000n,
 };
 
 describe('credential and reward encoding', () => {
@@ -77,7 +78,7 @@ describe('campaign datum encoding', () => {
     const data = campaignDatumData(datum) as { alternative: number; fields: unknown[] };
 
     expect(data.alternative).toBe(0);
-    expect(data.fields).toHaveLength(10);
+    expect(data.fields).toHaveLength(11);
     expect(data.fields[0]).toEqual({ alternative: 0, fields: [ALICE] }); // creator
     expect(data.fields[1]).toEqual({ alternative: 0, fields: [] }); // reward
     expect(data.fields[2]).toBe(2_000_000n); // per_claim
@@ -198,6 +199,7 @@ describe('datum round trip', () => {
       closed: true,
       condition: { kind: 'token', policy: 'ee'.repeat(28), name: '42', minAmount: 1_000_000n },
       root: 'ff'.repeat(32),
+      minHolderAda: 0n,
     };
 
     const cbor = serializeData(campaignDatumData(original));

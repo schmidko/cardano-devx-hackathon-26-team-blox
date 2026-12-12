@@ -252,6 +252,9 @@ export class CampaignContract {
       (candidate): candidate is UTxO =>
         typeof candidate !== "string" && typeof (candidate as UTxO).input === "object",
     );
+    if (input.datum.minHolderAda < 0n) {
+      throw new Error("minHolderAda must not be negative.");
+    }
     const seed = input.seed ?? candidates[0];
     if (seed === undefined) throw new Error("No UTxOs found in wallet");
 

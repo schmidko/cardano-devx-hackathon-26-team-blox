@@ -100,6 +100,7 @@ export interface WireCampaign {
     startsAt: string;
     endsAt: string;
     closed: boolean;
+    minHolderAda: string;
     condition:
       | { kind: 'pool'; poolId: string }
       | { kind: 'drep'; drep: { kind: 'key' | 'script'; hash: string } }
@@ -126,6 +127,7 @@ export function toWire(campaign: ChainCampaign): WireCampaign {
       startsAt: datum.startsAt.toString(),
       endsAt: datum.endsAt.toString(),
       closed: datum.closed,
+      minHolderAda: datum.minHolderAda.toString(),
       condition:
         datum.condition.kind === 'token'
           ? { ...datum.condition, minAmount: datum.condition.minAmount.toString() }
@@ -409,6 +411,8 @@ export interface CreateCampaignInput {
     | { kind: 'token'; policy: string; name: string; minAmount: string }
     | { kind: 'allowlist'; root?: string }
     | { kind: 'open' };
+  /** Spam floor for the claiming wallet, in lovelace (default 5 ADA). */
+  minHolderAda?: string;
   /** Who pays and gets the change; also the campaign's creator. */
   payer: { changeAddress: string; utxos?: unknown[] };
   vaultReserve?: bigint;
@@ -486,6 +490,9 @@ export async function createCampaignTx(input: CreateCampaignInput): Promise<Crea
     settings: settingsRefFor(deployment, env.env.networkId),
   });
 
+  const minHolderAda = BigInt(input.minHolderAda ?? '5000000');
+  if (minHolderAda < 0n) throw new Error('The minimum ADA must not be negative.');
+
   const datum = {
     creator: { kind: 'key' as const, hash: paymentKey },
     reward,
@@ -497,6 +504,7 @@ export async function createCampaignTx(input: CreateCampaignInput): Promise<Crea
     closed: false,
     condition,
     root,
+    minHolderAda,
   };
 
   // A lovelace campaign funds its own claims; a token campaign funds them with

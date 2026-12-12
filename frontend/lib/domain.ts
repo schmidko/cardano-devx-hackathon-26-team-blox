@@ -56,6 +56,8 @@ export interface Campaign {
   vaultAssets?: Array<{ unit: string; quantity: string }>;
   /** Lovelace in the vault, from chain mode. */
   vaultLovelace?: string;
+  /** Spam floor the campaign was created with (lovelace, string). */
+  minHolderAda?: string;
   /** Created by the wallet this browser knows about (informational only). */
   mine?: boolean;
   /**
@@ -67,6 +69,8 @@ export interface Campaign {
 
 export interface CampaignDraft {
   name: string;
+  /** Spam floor for the claiming wallet, in lovelace (raw). */
+  minHolderAda?: string;
   condition: Condition;
   reward: Reward;
   maxClaims: number;

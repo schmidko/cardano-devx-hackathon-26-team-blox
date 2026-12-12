@@ -220,6 +220,7 @@ export interface WireCampaign {
       | { kind: 'allowlist' }
       | { kind: 'open' };
     root: string;
+    minHolderAda?: string;
   };
 }
 
@@ -275,6 +276,7 @@ export function wireToCampaign(wire: WireCampaign, name?: string): Campaign {
     closed: datum.closed,
     vaultAssets: wire.assets,
     vaultLovelace: wire.lovelace,
+    minHolderAda: datum.minHolderAda,
   };
 }
 
@@ -348,6 +350,7 @@ export const chainAdapter: CampaignAdapter = {
             : { kind: 'lovelace' },
         perClaim: draft.reward.amount,
         maxClaims: draft.maxClaims,
+        minHolderAda: draft.minHolderAda,
         startsAt: draft.startsAt,
         endsAt: draft.endsAt,
         condition:

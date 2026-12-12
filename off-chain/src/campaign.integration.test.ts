@@ -139,6 +139,7 @@ describe("campaign integration environment", () => {
       closed: false,
       condition: { kind: "allowlist" },
       root: merkleRoot([claimerKey]),
+      minHolderAda: 5_000_000n,
     };
   }, 600_000);
 
@@ -219,6 +220,7 @@ describe("campaign integration environment", () => {
       ...datum,
       condition: { kind: "pool", poolId },
       root: "",
+      minHolderAda: 5_000_000n,
       claimed: [],
     };
 
