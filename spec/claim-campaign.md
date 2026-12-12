@@ -134,8 +134,9 @@ pub type CampaignAction {
    except `claimed`.
 8. **Spam floor.** The claimer spends at least one input of their own — matched on
    the payment credential, or on the stake credential of a base address for
-   delegation conditions — worth at least 5 ADA. It is a cost of entry, not a
-   Sybil proof: the ADA returns as change.
+   delegation conditions — worth at least `min_holder_ada` from the datum. The
+   creator chooses it at funding time (default 5 ADA, `0` disables it). It is a
+   cost of entry, not a Sybil proof: the ADA returns as change.
 
 9. **No leakage of other assets.** The continuation carries every non-reward
    asset that was in the input.

@@ -44,14 +44,15 @@ Postgres on the same host.
 | Settings policy | `85d9d7c983d2824144ec9ee3a340326b810bc1c733ed71060d3096d5` |
 | Settings launch tx | `d86e37afeeae5e6624f28dab7233fab50e8d850c58601f18c4858c09b8063a75` |
 | Campaign NFT policy (per campaign, one-shot) | derived from the funding UTxO, e.g. `08663ab631801b3dae7411c97633dd6ffbb341360094d79c0da83aed` |
-| `Open airdrop demo` | `addr_test1wrt8utqnw375zfz0n4gw0gtghte46gf9seutl2pxxck9lksv4flak` |
-| `Whitelist demo` | `addr_test1wzcp28tw0rn9z54d6f3rsuy3zdjhey09jac8nz3rdw5490cmfwtdh` |
-| `Pool delegation demo` | `addr_test1wrxfg7jr0u82vxu8hkgp4pk2hfhrkvphq7jm8anfk024uagf4l6vk` |
-| `DRep delegation demo` | `addr_test1wr9nc9tc25wt0jaq7sgujny27weuwx6dk6qzah0y5gmhufsramw77` |
-| Claim, open campaign | `823feaf22092e3566ad0f68ea71295fd2dff6061e0ee5b3f1f3250e4f8aed5bf` (8 → 6 ADA, with the spam floor in force) |
+| `Open airdrop demo` | `addr_test1wr3d2y7jr9274wvqfk0k50jdf0hwaerkjg2q4t28dma3t4q5jme8n` — floor 5 ADA |
+| `Whitelist demo` | `addr_test1wqkrcekdqu7lgjxr5ucgylr3phfmtjy753zz95m0jtx0e3gg7anft` — floor 5 ADA |
+| `Pool delegation demo` | `addr_test1wzh6lcgc7nd252vy79pc6360k3lt27plu4v7c9ym6kvjd4sc7nm9j` — floor 5 ADA |
+| `DRep delegation demo` | `addr_test1wpgvsv4cfnc3pf3ncecf3xpc42ft7pwdt9nc4pd62vrhg4sprmg9m` — floor 5 ADA |
+| `No-floor giveaway` | `addr_test1wqy6g5a94ae6p6t5wx7uslree0uc8dvnxszq07m5u3g66hcfgalpp` — floor **0** (self-serve) |
+| Claim, open campaign | `a498b82216afd78cd606aed7a8068952026ecfccf46137e793a7d4a55b0129e6` (8 → 6 ADA, floor enforced) |
 
-The four campaigns were recreated when the spam floor changed the script hash;
-earlier deployments of the same contracts are in the git history.
+The campaigns were recreated when the floor moved into the datum; earlier
+deployments of the same contracts are in the git history.
 
 The Settings deployment record (`off-chain/settings.json`) is gitignored; it is
 created per network with `just -f off-chain/Justfile settings-init` and mounted
@@ -172,9 +173,11 @@ keep the generated gift-card example building. Work done during the hackathon:
 - The Merkle library hashes leaves before combining them, binds siblings to
   positions (no sorted pairs), and rejects wrong index, missing, extra and
   tampered siblings in its tests.
-- Every claim requires an input of the claimer worth at least 5 ADA. It is a spam
-  floor, not a Sybil proof — the ADA returns as change, so a funded attacker can
-  still claim; it stops scripted wallet farming and junk claims.
+- Every campaign carries a spam floor (`min_holder_ada`): the claimer must spend
+  an input of their own worth at least that much ADA. The creator sets it, 5 ADA
+  is the default, `0` turns it off. It is a cost of entry, not a Sybil proof — the
+  ADA returns as change, so a funded attacker can still claim; it stops scripted
+  wallet farming and junk claims.
 
 ## Costs and business model
 
