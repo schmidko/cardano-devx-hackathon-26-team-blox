@@ -176,8 +176,9 @@ Revenue comes from the thing the protocol already does: funding campaigns.
 
 | | |
 |---|---|
-| Fee | **1 % of the funded reward**, capped at 25 ADA, **free below 100 ADA** |
-| Charged | once, in the create transaction — a normal output, no custody, no subscription |
+| Fee | **1 % of the funded reward total**, capped at 25 ADA, **free below 100 ADA** |
+| Who pays | the **campaign creator**, once, when the campaign is funded — **not** the claimant, and **not** per claim |
+| When | one normal output in the create transaction; no custody, no subscription, nothing deducted at claim time |
 | Examples | 100 ADA drop → free · 1,000 ADA → 10 ADA · 5,000 ADA → 25 ADA |
 | Costs | one Blockfrost port, one small VPS, one Postgres ≈ 60 ADA/month |
 | Break-even | ~6,000 ADA of funded rewards per month, or ~6 mid-size campaigns |
