@@ -456,9 +456,12 @@ export const chainAdapter: CampaignAdapter = {
         condition.kind === 'pool'
           ? { stakeCredential: stakeKey, poolId: condition.poolId }
           : { stakeCredential: stakeKey, drep: condition.drepId };
-    } else if (condition.kind !== 'allowlist') {
-      throw new Error('Holding a token is checked at claim time, but the claim builder does not support it yet.');
+    } else if (condition.kind === 'token') {
+      // The claimant is the payment key; the server pulls the holding UTxO into
+      // the transaction and refuses when the wallet does not hold enough.
+      claimer = hashes.payment;
     }
+    // `allowlist` and `open` need nothing extra: the payment key is the claimer.
 
     const response = await fetch('/api/campaign/claim', {
       method: 'POST',
