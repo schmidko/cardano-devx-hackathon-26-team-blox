@@ -47,6 +47,7 @@ Postgres on the same host.
 | `Open airdrop demo` | `addr_test1wpnc4yejnf2hjxh4lyu76uplptdg5esq7hhtea68wz55xusqdpw4z` |
 | `Whitelist demo` | `addr_test1wqrdt4gkxz50naj3ukje8efqs0v0qtkq2r8u4t6kzqf22gsgahkej` |
 | `Pool delegation demo` | `addr_test1wr7vyyg2gcdgnrfvusrspe3jvw5sp05m3pnxgd8407pzxygqr9w86` |
+| `DRep delegation demo` | `addr_test1wzpzcn7x8099sn7sf446669hpv7ank9hs9h95y2658tc53crayvwf` |
 | Claim, open campaign | `6581be07286184dfc23dc405d254fea000c95bfe51dcb116563445edbf09b750` |
 | Claim, whitelist campaign | `65393d9ceff8dd1a3e88221e708fe991f368f709d61ebdb80bb6fdd116fdb4d2` |
 
