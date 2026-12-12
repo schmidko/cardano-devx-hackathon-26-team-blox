@@ -95,6 +95,24 @@ The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test
 just test-integration
 ```
 
+## Preprod deployment
+
+Live instance: `https://adavaults.com` (nginx on the host, app container on
+`127.0.0.1:6222`, Postgres container `adavaults-db` with a volume).
+
+On chain, all parameters the campaign validators read:
+
+| What | Value |
+|---|---|
+| Settings (contracts-library) | `addr_test1…` — launched in tx `d86e37afeeae5e6624f28dab7233fab50e8d850c58601f18c4858c09b8063a75` |
+| Campaign `Open airdrop demo` | `addr_test1wpnc4yejnf2hjxh4lyu76uplptdg5esq7hhtea68wz55xusqdpw4z` |
+| Campaign `Whitelist demo` | `addr_test1wqrdt4gkxz50naj3ukje8efqs0v0qtkq2r8u4t6kzqf22gsgahkej` |
+| Campaign `Pool delegation demo` | `addr_test1wr7vyyg2gcdgnrfvusrspe3jvw5sp05m3pnxgd8407pzxygqr9w86` |
+| First claim (open campaign) | tx `6581be07286184dfc23dc405d254fea000c95bfe51dcb116563445edbf09b750` |
+
+The Settings deployment record lives in `off-chain/settings.json` (gitignored)
+and is mounted into the container; the campaign directory lives in Postgres.
+
 ## Deployment
 
 The app ships as an image and keeps no state of its own:
