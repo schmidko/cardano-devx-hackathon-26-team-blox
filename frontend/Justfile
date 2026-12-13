@@ -42,3 +42,8 @@ clean:
 dev-chain: _install
     @echo '▶ frontend · dev · chain mode · http://localhost:6222'
     @NEXT_PUBLIC_CLAIM_MODE=chain npm run dev
+
+# Fill a running chain-mode app (local devnet) with tokens and campaigns, so a
+# reviewer sees a populated app. Needs the local signer; see .env.example.
+seed app="http://127.0.0.1:6222":
+    @APP_URL={{app}} node scripts/seed.mjs

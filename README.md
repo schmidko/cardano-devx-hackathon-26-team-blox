@@ -119,6 +119,26 @@ docker compose up -d db     # postgres:16 with a volume
 `frontend/.env.example` documents the frontend's own switches
 (`NEXT_PUBLIC_CLAIM_MODE`, the provider keys) with the resolution order.
 
+### A seeded local devnet
+
+A fresh devnet is empty — every campaign and token is created by someone. To get a
+populated app for a walkthrough, run the seed once the app is up:
+
+```bash
+just -f devnet/Justfile dev                 # 1. devnet; writes INDEXER_URL into .env
+just -f off-chain/Justfile settings-init    # 2. the Settings contract (pause flag)
+just -f frontend/Justfile dev-chain         # 3. the app in chain mode
+
+just -f frontend/Justfile seed              # 4. tokens + five campaigns
+```
+
+Step 3 needs a signer, and a browser wallet cannot join a private devnet: put any
+24 words into `frontend/.env.local` as `LOCAL_SIGNER_MNEMONIC` and the server signs
+for you (the devnet faucet funds it). The seed script then mints two tokens and
+creates an open airdrop, a no-floor giveaway, a whitelist drop, a token-reward
+campaign and a token-holding campaign, printing their claim links. Running it
+twice is safe: campaigns whose name already exists are skipped.
+
 ## Testing
 
 | Suite | What it covers |
