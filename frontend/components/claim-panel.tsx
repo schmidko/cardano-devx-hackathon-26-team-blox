@@ -205,6 +205,11 @@ export function ClaimPanel({ campaign, onChanged }: Props) {
           />
         )}
 
+        <Text type="secondary" style={{ fontSize: 13 }}>
+          The reward is paid in full. Your wallet pays the network fee — around 0.3–0.5 ADA,
+          always in ADA even when the reward is a token.
+        </Text>
+
         <Button
           type="primary"
           size="large"

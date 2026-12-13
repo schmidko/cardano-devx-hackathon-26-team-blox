@@ -17,7 +17,8 @@ carrying an inline datum: creator, reward, reward per claim, claim cap, the keys
 that already claimed, the time window, the condition, and a 32-byte Merkle root.
 
 A claim is a transaction that spends that UTxO and proves the condition inside
-itself. The validator reads `txInfoCertificates`, `txInfoInputs` or a Merkle path
+itself. The claimant signs and pays the network fee (roughly 0.3–0.5 ADA, always
+in ADA even when the reward is a token); the reward itself is paid in full. The validator reads `txInfoCertificates`, `txInfoInputs` or a Merkle path
 and decides on the spot. The vault is recreated with the claimant appended, so
 the state moves forward without an indexer.
 
