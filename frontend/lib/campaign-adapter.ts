@@ -306,10 +306,15 @@ export const chainAdapter: CampaignAdapter = {
       };
       if (!response.ok) throw new Error(body.error ?? 'the directory is not available');
 
-      return (body.campaigns ?? []).map((campaign) => ({
-        ...wireToCampaign(campaign, campaign.name),
-        mine: mine.has(campaign.address),
-      }));
+      // A campaign created seconds ago has no readable state yet: the directory
+      // returns it as `pending`, without a datum. Skip it for this render; the
+      // next refresh (or a page reload) picks it up.
+      return (body.campaigns ?? [])
+        .filter((campaign) => campaign.datum !== undefined)
+        .map((campaign) => ({
+          ...wireToCampaign(campaign, campaign.name),
+          mine: mine.has(campaign.address),
+        }));
     } catch {
       // No store configured (demo deployments, local chain mode without a
       // database): fall back to what this browser created itself.
