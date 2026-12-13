@@ -944,6 +944,31 @@ test fail_when_no_input_belongs_to_the_claimer() fail {
     |> run_claim
 }
 
+test success_second_claim_by_another_key() {
+  // The vault already paid one claimer; another key claims afterwards. This is
+  // the case the preprod demos hit second.
+  let datum = CampaignDatum { ..pool_datum(), claimed: [test_other_claimer] }
+  claim_tx(datum, 1500, nft_value(8_000_000), [pool_certificate()], nft_value(vault_ada))
+    |> with_settings(False)
+    |> run_claim
+}
+
+test success_second_claim_open_campaign() {
+  // The exact shape of the preprod demo: 1 ADA per claim, cap 5, one claimer
+  // already paid, anybody may claim, no floor.
+  let datum =
+    CampaignDatum {
+      ..base_datum(Anyone),
+      per_claim: 1_000_000,
+      max_claims: 5,
+      claimed: [test_other_claimer],
+      min_holder_ada: 0,
+    }
+  claim_tx(datum, 1500, nft_value(5_000_000), [], nft_value(6_000_000))
+    |> with_settings(False)
+    |> run_claim
+}
+
 test success_allowlist_claim() {
   let root = merkle.hash_leaf(test_claimer)
   let datum = CampaignDatum { ..base_datum(AllowList), root }
