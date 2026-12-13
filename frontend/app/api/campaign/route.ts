@@ -21,7 +21,11 @@ export async function GET(request: Request) {
     }
     // The chain does not know the display name; the directory does.
     const record = await getCampaign(address).catch(() => null);
-    return NextResponse.json({ ...toWire(campaign), name: record?.name });
+    return NextResponse.json({
+      ...toWire(campaign),
+      name: record?.name,
+      rewardDecimals: record?.rewardDecimals ?? 0,
+    });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
     return NextResponse.json({ error: message }, { status: 502 });
