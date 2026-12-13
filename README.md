@@ -77,6 +77,49 @@ on the spot. The vault is recreated with the claimant at the front of the
 Everything a claim depends on is on chain. The database holds only what a UTxO
 cannot say: display names and the whitelist leaves.
 
+## If the app disappears
+
+The site is a convenience, not the custodian. Split what a campaign needs:
+
+| On chain — for as long as Cardano runs | In this deployment |
+|---|---|
+| the script, the vault UTxO, the reward, the condition, the claim list, the creator's authority | display names, whitelist leaves, transaction building, the UI |
+
+Nothing in the right column can refuse a claim. The validator decides, and the
+script plus its datum are public. Concretely, without adavaults.com:
+
+**Claim.** The repository ships the same transaction builder the app uses:
+
+```bash
+# the wallet in .env signs; the provider in .env submits
+node off-chain/scripts/claim-direct.mjs --address addr_test1… \
+  --settings off-chain/settings.json          # devnet and preprod differ here
+```
+
+`--leaves list.json` adds the Merkle path for a whitelist campaign; a pool or DRep
+campaign builds its delegation certificate on the spot; a token campaign needs the
+token in the wallet. Verified on preprod against a live campaign — the claim above
+was made with this script, no app involved (`676fb8a0…`).
+
+**Creator exits.** The same script with `--action close` and then
+`--action withdraw` returns the remaining reward. Both are the app's own rules —
+the creator key, nothing else.
+
+**The one piece the chain does not hold: the whitelist leaves.** Only the root is
+on chain, so keep the list you pasted (or publish it with the campaign): without
+it, nobody — including you — can produce a path for an allowlist campaign. Display
+names are cosmetic; losing them costs a label, not a reward.
+
+**Reading a vault without the app.** Any Blockfrost-compatible endpoint or
+explorer shows the inline datum; `spec/claim-campaign.md` names every field and
+every rule. The blueprint in `blueprint/plutus.json` is the script's interface, so
+a different client — a script, a wallet integration, another frontend — can be
+written against it without this codebase.
+
+**What cannot happen.** No key held by this deployment can move a vault's funds.
+The only administrative lever is the contracts-library Settings flag, and it can
+pause claims — it cannot redirect a payout, mint a campaign, or take a reward.
+
 ## Live on preprod
 
 Deployed with a Demeter Blockfrost port; the app runs in a container against
