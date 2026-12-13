@@ -51,7 +51,18 @@ transaction.
 The pool and DRep rows are the same idea applied to the two kinds of delegation;
 the token row reuses the payout, the community row reuses the whitelist. What
 makes it a marketing instrument is the first two: a campaign goes live today,
-without a backend and without anyone's permission.
+without asking anyone for permission and without running a backend of its own —
+the vault is on chain, and the hosted app is enough to hand out the link.
+
+### What a campaign does not buy
+
+A claim proves a delegation **event**, not retention. Nothing on chain can stop a
+claimant from re-delegating afterwards, and that is the honest trade: the pool pays
+a small, capped amount for the decision to try it. The cap and the window bound the
+spend; one-claim-per-key bounds it per wallet. Token gating has the same shape —
+holding is checked in the claim transaction, so buying, claiming and selling is
+possible. If retention or long-term holding is the goal, a whitelist (or a holding
+threshold high enough to hurt) is the stronger instrument.
 
 ## How it works
 
@@ -270,6 +281,22 @@ keep the generated gift-card example building. Work done during the hackathon:
   contracts-library Settings integration, the Yaci devnet wrapper, the Justfile
   orchestration, the `.env` seam, and the blueprint wiring. `spec/` and the
   component layout follow the scaffold's structure.
+
+## Why this is a developer-experience project
+
+The product is one use of the mechanism, not the mechanism's limit:
+
+- The campaign validator is **one generic script**. The condition is a datum
+  variant, so a new requirement is one case in `Condition` plus one branch in the
+  off-chain decoder — not a new contract.
+- `blueprint/plutus.json` plus `spec/claim-campaign.md` are the contract between
+  components. Three independent clients already speak it: the Next.js app, the
+  seed script and `claim-direct.mjs`.
+- contracts-library Settings is the only shared dependency, wired the way the
+  scaffold intends: a reference input, no admin key, pause-only powers.
+- `just build` and `just test` are the gate. `just test` runs the validators, the
+  codecs, the frontend and a devnet round trip (create → claim → second claim →
+  close → withdraw) in about ten minutes, on a machine with no chain configured.
 
 ## Security notes
 
