@@ -1,16 +1,59 @@
 # AdaVaults
 
-**Reward vaults that pay the people who prove they delegate — in the claim transaction itself.**
+**A marketing instrument for stake pools and DReps:** pay the people who delegate
+to you, in the transaction that proves they delegate.
 
 Team Blox · [adavaults.com](https://adavaults.com) · preprod
 
-A pool, a DRep or a token project funds a vault and sets one condition. Whoever
-claims must *prove* that condition with the transaction that takes the money: a
+## The problem
+
+A pool or a DRep grows one way: someone decides to delegate. That decision is the
+most valuable thing a delegate can give — and today there is no way to pay for it.
+
+The tools that exist solve a different problem:
+
+- **Snapshot and airdrop.** Someone takes a list at a moment in time, holds it,
+  and sends tokens later. Between the snapshot and the payout the delegation may
+  already be gone, and every round needs a script, a spreadsheet and a wallet that
+  is trusted with the list.
+- **"Delegate and DM us."** Trust, manual work, no proof, no scale.
+- **Airdrop tools.** They pay an *address*, not a behaviour. They cannot express
+  "only people who delegate to this pool", "only holders of this token", or "only
+  these 200 wallets".
+
+None of them settle in the same transaction as the proof, and every one of them
+needs a server that decides who is eligible — the exact thing a claim should not
+need.
+
+## What AdaVaults does
+
+A pool, DRep or token project funds a vault and sets **one condition**. Whoever
+claims must prove that condition with the transaction that takes the money: a
 delegation certificate, a token in the inputs, or a Merkle path against a root in
-the vault. There is no snapshot service, no eligibility API, and no server that
+the vault. The claim *is* the proof, and the reward is paid in the same
+transaction. There is no snapshot service, no eligibility API, and no server that
 has to be trusted with a decision.
 
-## Overview
+That turns a marketing budget into something a delegate can collect, and it makes
+the campaign link the product: a pool posts one URL, and every delegate who opens
+it can see the reward, claim it, and ends up delegated — in one signed
+transaction.
+
+### Who it is for
+
+| Audience | What the vault buys them |
+|---|---|
+| **Stake pools** | "Delegate to us and claim 5 ADA" — acquisition that pays for the action, not for a promise. The claim transaction carries the delegation certificate, so the pool knows the delegation happened. |
+| **DReps** | The same with a vote-delegation certificate: reach delegators, pay them for the decision, no off-chain registry of who voted for whom. |
+| **Token projects** | Distribution to the people who hold a token, delegate to a pool or appear on a list — an airdrop that targets behaviour instead of a pasted address list. |
+| **Communities** | Open or whitelisted giveaways with a hard cap, a time window and no custodian. |
+
+The pool and DRep rows are the same idea applied to the two kinds of delegation;
+the token row reuses the payout, the community row reuses the whitelist. What
+makes it a marketing instrument is the first two: a campaign goes live today,
+without a backend and without anyone's permission.
+
+## How it works
 
 A campaign is one UTxO at its own script address, identified by a one-shot NFT,
 carrying an inline datum: creator, reward, reward per claim, claim cap, the keys
@@ -18,9 +61,10 @@ that already claimed, the time window, the condition, and a 32-byte Merkle root.
 
 A claim is a transaction that spends that UTxO and proves the condition inside
 itself. The claimant signs and pays the network fee (roughly 0.3–0.5 ADA, always
-in ADA even when the reward is a token); the reward itself is paid in full. The validator reads `txInfoCertificates`, `txInfoInputs` or a Merkle path
-and decides on the spot. The vault is recreated with the claimant appended, so
-the state moves forward without an indexer.
+in ADA even when the reward is a token); the reward itself is paid in full. The
+validator reads `txInfoCertificates`, `txInfoInputs` or a Merkle path and decides
+on the spot. The vault is recreated with the claimant at the front of the
+`claimed` list, so the state moves forward without an indexer.
 
 | Condition | What the claim has to prove |
 |---|---|
@@ -217,10 +261,10 @@ Revenue comes from the thing the protocol already does: funding campaigns.
 | Costs | one Blockfrost port, one small VPS, one Postgres ≈ 60 ADA/month |
 | Break-even | ~6,000 ADA of funded rewards per month, or ~6 mid-size campaigns |
 
-Pools and DReps pay for distribution, not for infrastructure; the fee is small
+Pools and DReps pay for a campaign, not for infrastructure: the fee is small
 enough that a community drop stays free, and it scales with the campaign that
 benefits from it. Optional later: white-label vault pages for pools that want the
-claim link on their own site.
+claim link on their own site — the campaign link is the marketing asset.
 
 ## Pitch
 
