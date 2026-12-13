@@ -320,8 +320,11 @@ fn validate_claim(
       inputs,
       certificates,
     )
-  // 6. one claim per claimer key.
+  // 6. one claim per claimer key — and the claimer must prove that key. Without
+  //    the signature an open campaign could be drained by inventing a fresh key
+  //    per claim, which is exactly the list the next rule grows.
   let first_claim = !list.has(datum.claimed, claimer)
+  let claimer_signed = list.has(extra_signatories, claimer)
   // 7. exactly one continuation, worth exactly the reward less one claim, with
   //    the claimer appended and nothing else changed.
   let continuations = continuations(outputs, own.address)
@@ -344,6 +347,7 @@ fn validate_claim(
     && under_cap
     && eligible
     && first_claim
+    && claimer_signed
     && value_ok
     && datum_ok
     && nft_ok
@@ -966,6 +970,15 @@ test success_second_claim_open_campaign() {
     }
   claim_tx(datum, 1500, nft_value(5_000_000), [], nft_value(6_000_000))
     |> with_settings(False)
+    |> run_claim
+}
+
+test fail_when_the_claimer_does_not_sign() fail {
+  // Someone else signs: the claimer key is not witnessed, so the claim would add
+  // a key nobody controls to `claimed`.
+  let tx = claim_tx(pool_datum(), 1500, nft_value(8_000_000), [pool_certificate()], nft_value(vault_ada))
+  let signed_by_another = Transaction { ..tx, extra_signatories: [test_other_claimer] }
+  with_settings(signed_by_another, False)
     |> run_claim
 }
 
