@@ -88,6 +88,22 @@ on the spot. The vault is recreated with the claimant at the front of the
 Everything a claim depends on is on chain. The database holds only what a UTxO
 cannot say: display names and the whitelist leaves.
 
+### Built on contracts-library
+
+The campaign is not a standalone script: it is wired into the
+[contracts-library](https://github.com/input-output-hk/contracts-library) the
+project was generated with, on both sides of the blueprint.
+
+| Side | Package | What the campaign uses |
+|---|---|---|
+| On chain | `input-output-hk/contracts-library-aiken` `v0.1.0` | `settings::get_settings_datum` — every claim reads the Settings reference input and refuses when `pause_protocol` is true; `authorization::is_authorized` — the creator actions (`Close`, `WithdrawRemaining`, `UpdateRoot`) check the same credential type the library defines |
+| Off chain | `@contracts-library/meshjs` `0.2.0` | launching and updating Settings (`just -f off-chain/Justfile settings-init|pause|unpause`), the `ProtocolSettings` wrapper, and the devnet E2E that presses pause and expects the claim to be refused |
+
+Both are beta and pinned; `on-chain/aiken.toml` and `off-chain/package.json` carry
+the versions and a note to bump them together. The Settings validator itself is not
+in `blueprint/plutus.json` — it ships precompiled in the npm package, so the app and
+the tests share one instance.
+
 ## If the app disappears
 
 The site is a convenience, not the custodian. Split what a campaign needs:
@@ -279,7 +295,9 @@ keep the generated gift-card example building. Work done during the hackathon:
   Dockerfile, nginx vhost.
 - **From the scaffold (kept, not claimed as ours):** the gift-card example, the
   contracts-library Settings integration, the Yaci devnet wrapper, the Justfile
-  orchestration, the `.env` seam, and the blueprint wiring. `spec/` and the
+  orchestration, the `.env` seam, and the blueprint wiring. The campaign reads that
+  Settings instance in every claim (see *Built on contracts-library*) instead of
+  replacing it. `spec/` and the
   component layout follow the scaffold's structure.
 
 ## Why this is a developer-experience project
