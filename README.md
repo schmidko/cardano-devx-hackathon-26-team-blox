@@ -44,18 +44,18 @@ Postgres on the same host.
 | Settings (contracts-library) | `addr_test1wzzan47fs0fgys2yaj0w8g6qxf4czz7pcue76ugxp5cfd4gjw6n6q` |
 | Settings policy | `85d9d7c983d2824144ec9ee3a340326b810bc1c733ed71060d3096d5` |
 | Settings launch tx | `d86e37afeeae5e6624f28dab7233fab50e8d850c58601f18c4858c09b8063a75` |
-| Campaign NFT policies (one-shot, one per campaign) | `Open airdrop demo` `44386dbd0327f69fff45fa103194271aaa9d0a2dd9c119bcf485f83d` · `Whitelist demo` `035e3eb82c746fffbd71ab65db240f61afd49b15741672fde87eee75` · `Pool delegation demo` `f9d51807b7b37c77003d150e92cc9a91c9ac3cd0e31cfa84e9a5dc36` · `DRep delegation demo` `1e462ee4dcc35b938b53990d1334d28497d4e3a253581f8689faf474` · `No-floor giveaway` `9740f94d49cd81521c61381f70a0d9ebef0cd4dda2c629e20f51c7b1` |
-| `Open airdrop demo` | `addr_test1wr3d2y7jr9274wvqfk0k50jdf0hwaerkjg2q4t28dma3t4q5jme8n` — floor 5 ADA |
-| `Whitelist demo` | `addr_test1wqkrcekdqu7lgjxr5ucgylr3phfmtjy753zz95m0jtx0e3gg7anft` — floor 5 ADA |
-| `Pool delegation demo` | `addr_test1wzh6lcgc7nd252vy79pc6360k3lt27plu4v7c9ym6kvjd4sc7nm9j` — floor 5 ADA |
-| `DRep delegation demo` | `addr_test1wpgvsv4cfnc3pf3ncecf3xpc42ft7pwdt9nc4pd62vrhg4sprmg9m` — floor 5 ADA |
-| `No-floor giveaway` | `addr_test1wqy6g5a94ae6p6t5wx7uslree0uc8dvnxszq07m5u3g66hcfgalpp` — floor **0** (self-serve) |
-| Claim, open campaign | `a498b82216afd78cd606aed7a8068952026ecfccf46137e793a7d4a55b0129e6` (8 → 6 ADA, floor enforced) |
-| Second claim, another wallet | `db3294eb587c13a395c447256b2ce7bee45661003b9e2306517209bbd59c3462` (8 → 6 ADA, `claimed` grows newest-first) |
-| Claim from a browser wallet, as the second claim on a vault | `b41d71392d9745cd195784a0d7ca84d16bd9a32daef5d28ad94bd9f4343b24f8` (6 → 4 ADA, CIP-30 signature) |
+| Campaign NFT policies (one-shot, one per campaign) | `Open airdrop demo` `f260d95b5830fff32504494bd85755ce537b4d742001c49c6463dd58` · `Whitelist demo` `1bd6346c79218b4d9cf10bc94f2ae0e3c4f0bbe11c555881ba6b3884` · `Whitelist demo 2` `fd7ea9b164db4ba38be634a98a9640adf78cb0e1e6952b24ecd07e92` · `Pool delegation demo` `216d3e5751213bfde8ea827abee96deefcd94e91075703002dccb6c2` · `DRep delegation demo` `95c69b037c6a5d6869a4e6afe77e1a4b669e8c147595cd09e7059348` · `No-floor giveaway` `f6e519b16b8d2a09e6ab29764c4cd5998db5f250910ca2e45532ff69` |
+| `Open airdrop demo` | `addr_test1wqkdtwmzs3zaww7cvnuwqq0st5qj0st4ujh9tyqkcyzqc9gw8a2u7` — floor 5 ADA |
+| `Whitelist demo` | `addr_test1wr7rgh3wsyqfa2yca35y4rjk4j64kfvxdv0tx49yex9kw0q5pk044` — floor 5 ADA |
+| `Whitelist demo 2` | `addr_test1wqggmtmf3htav900qd9ejjpf33v0qx68wu3cxgx9wac3eqcedpsd7` — floor 5 ADA |
+| `Pool delegation demo` | `addr_test1wqkp5cqrcqg25mf35d60vxe4cvqlqvs82me5jtvp8kwjspgdjqfk6` — floor 5 ADA |
+| `DRep delegation demo` | `addr_test1wrnuqnw4cxyr9s62tpm50tzdvpe0keqrn8et7smgjgckzwg9ccycn` — floor 5 ADA |
+| `No-floor giveaway` | `addr_test1wplc3rdfu8ltdek0ps3h4jn3e5mxnf46pr8ty0cffl8z66gja6k8d` — floor **0** (self-serve) |
+| Claim, open campaign | `f051f448bc952b96d75be90495af3e1ab7f5d71c00c5732b97a63b6a5ff5abf4` (8 → 6 ADA) |
 
-The campaigns were recreated when the floor moved into the datum; earlier
-deployments of the same contracts are in the git history.
+The campaigns were recreated twice: once when the floor moved into the datum, once
+when the validator started requiring the claimer's signature. Earlier deployments
+of the same contracts are in the git history.
 
 The Settings deployment record (`off-chain/settings.json`) is gitignored; it is
 created per network with `just -f off-chain/Justfile settings-init` and mounted

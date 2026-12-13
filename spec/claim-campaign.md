@@ -126,7 +126,11 @@ pub type CampaignAction {
      payment credential.
    - `AllowList`: `blake2b_256(claimer_key)` is a leaf of `root` under `proof`.
    - `Anyone`: no check at all — the campaign is open while the window is open.
-6. **One claim per claimer key.** The claimer key is not in `claimed`; the
+6. **One claim per claimer key, and the claimer signs.** The claimer key is in
+   `txInfoSignatories` — otherwise a client could invent a fresh key per claim
+   and drain an open campaign, since only the whitelist, token and delegation
+   conditions bind the key to something the claimant owns. The claimer key is not
+   in `claimed`; the
    continuation stores it **at the front** of the list (Aiken's `list.push` is
    `[elem, ..self]`), so `claimed` reads newest first — an off-chain builder that
    appends matches only while the list is empty. The continuation stores exactly
