@@ -127,7 +127,10 @@ pub type CampaignAction {
    - `AllowList`: `blake2b_256(claimer_key)` is a leaf of `root` under `proof`.
    - `Anyone`: no check at all — the campaign is open while the window is open.
 6. **One claim per claimer key.** The claimer key is not in `claimed`; the
-   continuation appends exactly that key.
+   continuation stores it **at the front** of the list (Aiken's `list.push` is
+   `[elem, ..self]`), so `claimed` reads newest first — an off-chain builder that
+   appends matches only while the list is empty. The continuation stores exactly
+   that key and nothing else.
 7. **Payment.** The continuation loses exactly `per_claim` of the reward asset,
    paid to a single output whose address the claimant controls; the continuation
    keeps the same address, the same NFT and an otherwise byte-identical datum

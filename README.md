@@ -51,6 +51,7 @@ Postgres on the same host.
 | `DRep delegation demo` | `addr_test1wpgvsv4cfnc3pf3ncecf3xpc42ft7pwdt9nc4pd62vrhg4sprmg9m` — floor 5 ADA |
 | `No-floor giveaway` | `addr_test1wqy6g5a94ae6p6t5wx7uslree0uc8dvnxszq07m5u3g66hcfgalpp` — floor **0** (self-serve) |
 | Claim, open campaign | `a498b82216afd78cd606aed7a8068952026ecfccf46137e793a7d4a55b0129e6` (8 → 6 ADA, floor enforced) |
+| Second claim, another wallet | `db3294eb587c13a395c447256b2ce7bee45661003b9e2306517209bbd59c3462` (8 → 6 ADA, `claimed` grows newest-first) |
 
 The campaigns were recreated when the floor moved into the datum; earlier
 deployments of the same contracts are in the git history.
