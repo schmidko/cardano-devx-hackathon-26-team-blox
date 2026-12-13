@@ -235,7 +235,7 @@ the NFT or burns the NFT.
 
 ---
 
-## Trade-offs (explicit, for reviewers)
+## Trade-offs
 
 - **Single UTxO per campaign** means claims are serialised: two claims in one
   block conflict on the same input. Acceptable for campaigns up to a few hundred

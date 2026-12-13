@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Seed a running chain-mode app with tokens and campaigns, so a reviewer who
+ * Seed a running chain-mode app with tokens and campaigns, so anyone who
  * starts the local devnet sees a populated app instead of "No campaigns yet".
  *
  * It talks to the app's own API — the server builds and (on a devnet, with the

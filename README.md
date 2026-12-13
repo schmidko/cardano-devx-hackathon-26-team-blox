@@ -3,7 +3,7 @@
 **A marketing instrument for stake pools and DReps:** pay the people who delegate
 to you, in the transaction that proves they delegate.
 
-Team Blox · [adavaults.com](https://adavaults.com) · preprod
+Team Blox — Stephan Schmidt · [adavaults.com](https://adavaults.com) · preprod
 
 ## The problem
 
