@@ -28,7 +28,17 @@ export function ThemeToggle() {
       options={[
         // Showing what "System" resolved to avoids the "system and dark look
         // identical" confusion — they are identical whenever the OS is dark.
-        { label: `System${resolvedTheme ? ` · ${resolvedTheme}` : ''}`, value: 'system' },
+        {
+          // The resolved theme is a hint, not a control: hide it before the
+          // header runs out of room.
+          label: (
+            <span>
+              System
+              {resolvedTheme ? <span className="theme-hint"> · {resolvedTheme}</span> : null}
+            </span>
+          ),
+          value: 'system',
+        },
         { label: 'Light', value: 'light' },
         { label: 'Dark', value: 'dark' },
       ]}

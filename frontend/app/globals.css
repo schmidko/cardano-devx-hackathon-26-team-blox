@@ -117,3 +117,18 @@ code,
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+
+/* The theme hint and the wallet label are the first things to go when the
+   header gets tight; the brand must never wrap. */
+@media (max-width: 1200px) {
+  .theme-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .balance-chip {
+    display: none;
+  }
+}

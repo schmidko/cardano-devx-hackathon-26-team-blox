@@ -37,7 +37,14 @@ export function AppHeader() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
+        // A narrow window (or a browser sidebar) must not squeeze the wordmark
+        // into one letter per line: wrap the groups instead of shrinking them.
+        flexWrap: 'wrap',
+        rowGap: 8,
         gap: 16,
+        height: 'auto',
+        minHeight: 64,
+        paddingBlock: 8,
         paddingInline: 24,
         borderBottom: '1px solid var(--border)',
         background: 'var(--header)',
@@ -47,15 +54,18 @@ export function AppHeader() {
         backdropFilter: 'blur(10px)',
       }}
     >
-      <Space size={28}>
-        <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <Space size={28} wrap>
+        <Link
+          href="/"
+          style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '0 0 auto' }}
+        >
           <BrandMark />
-          <Text strong style={{ fontSize: 16, lineHeight: 1 }}>
+          <Text strong style={{ fontSize: 16, lineHeight: 1, whiteSpace: 'nowrap' }}>
             AdaVaults
           </Text>
         </Link>
 
-        <Space size={4}>
+        <Space size={4} wrap>
           {NAV.map((item) => {
             const active = pathname === item.href;
             return (
@@ -65,6 +75,7 @@ export function AppHeader() {
                 style={{
                   padding: '6px 12px',
                   borderRadius: 8,
+                  whiteSpace: 'nowrap',
                   color: active ? 'var(--primary)' : 'var(--text-muted)',
                   background: active ? 'color-mix(in srgb, var(--primary) 12%, transparent)' : 'transparent',
                   fontWeight: active ? 600 : 400,
@@ -77,7 +88,7 @@ export function AppHeader() {
         </Space>
       </Space>
 
-      <Space size={10}>
+      <Space size={10} wrap style={{ justifyContent: 'flex-end', marginLeft: 'auto' }}>
         <Tag
           style={{
             borderRadius: 999,

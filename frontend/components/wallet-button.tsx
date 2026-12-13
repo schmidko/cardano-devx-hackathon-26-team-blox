@@ -42,7 +42,9 @@ export function WalletButton() {
         }}
         trigger={['click']}
       >
-          <Button>{session.name} · {shorten(session.address, 6, 4)}</Button>
+          <Button style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {session.name} · {shorten(session.address, 6, 4)}
+          </Button>
         </Dropdown>
       </Space>
     );
