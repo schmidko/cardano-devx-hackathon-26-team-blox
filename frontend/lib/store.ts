@@ -133,6 +133,7 @@ export async function listCampaigns(): Promise<CampaignRecord[]> {
     name: row.name,
     condition: row.condition,
     rewardUnit: row.reward_unit,
+    rewardDecimals: row.reward_decimals,
     creator: row.creator,
     createdAt: row.created_at.toISOString(),
   }));
