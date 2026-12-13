@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { deserializeDatum, serializeData } from '@meshsdk/core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -231,5 +232,17 @@ describe('datum round trip', () => {
       proof: ['99'],
       index: 2,
     });
+  });
+});
+
+
+describe("claim continuation", () => {
+  it("prepends the claimer, matching Aiken's list.push", async () => {
+    // The validator compares against `list.push(claimed, claimer)`, which is
+    // `[claimer, ..claimed]`. Appending matched while the list was empty and broke
+    // on every later claim.
+    const source = await readFile(new URL("./campaign-tx.ts", import.meta.url), "utf8");
+    expect(source).toContain("[input.action.claimer, ...input.datum.claimed]");
+    expect(source).not.toContain("[...input.datum.claimed, input.action.claimer]");
   });
 });

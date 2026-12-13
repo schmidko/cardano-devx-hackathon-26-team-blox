@@ -323,9 +323,13 @@ export class CampaignContract {
     // Each action changes the vault differently: a claim pays one reward and
     // records the claimer, a close only flips the flag, a withdrawal empties the
     // reward and leaves the identity NFT (plus the lovelace reserve).
+    //
+    // The claimer is PREPENDED: the validator builds its expected datum with
+    // Aiken's `list.push`, which is `[elem, ..self]`. Appending matched only while
+    // the list was empty, so the first claim worked and every later one failed.
     const continuation: CampaignDatum =
       input.action.kind === "claim"
-        ? { ...input.datum, claimed: [...input.datum.claimed, input.action.claimer] }
+        ? { ...input.datum, claimed: [input.action.claimer, ...input.datum.claimed] }
         : input.action.kind === "close"
           ? { ...input.datum, closed: true }
           : input.datum;
