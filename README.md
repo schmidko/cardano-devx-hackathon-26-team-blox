@@ -52,6 +52,7 @@ Postgres on the same host.
 | `No-floor giveaway` | `addr_test1wqy6g5a94ae6p6t5wx7uslree0uc8dvnxszq07m5u3g66hcfgalpp` — floor **0** (self-serve) |
 | Claim, open campaign | `a498b82216afd78cd606aed7a8068952026ecfccf46137e793a7d4a55b0129e6` (8 → 6 ADA, floor enforced) |
 | Second claim, another wallet | `db3294eb587c13a395c447256b2ce7bee45661003b9e2306517209bbd59c3462` (8 → 6 ADA, `claimed` grows newest-first) |
+| Claim from a browser wallet, as the second claim on a vault | `b41d71392d9745cd195784a0d7ca84d16bd9a32daef5d28ad94bd9f4343b24f8` (6 → 4 ADA, CIP-30 signature) |
 
 The campaigns were recreated when the floor moved into the datum; earlier
 deployments of the same contracts are in the git history.
