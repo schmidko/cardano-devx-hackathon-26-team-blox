@@ -54,6 +54,7 @@ export async function GET(request: Request) {
             name: record.name,
             createdAt: record.createdAt,
             conditionKind: record.condition,
+            rewardDecimals: record.rewardDecimals ?? 0,
           };
         } catch {
           // A provider hiccup must not turn a campaign into a lie: skip it.
