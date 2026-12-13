@@ -3,8 +3,8 @@
  * the independence disclaimer renders in the server shell and in the static
  * `/_not-found` page without any client JS.
  *
- * The public domain is intentionally not mentioned yet: the project ships first,
- * the domain is announced later.
+ * The domain is the one canonical, human-verifiable address of this deployment:
+ * it belongs in the footer so any screenshot of the app carries it.
  */
 export function AppFooter() {
   return (
@@ -23,7 +23,13 @@ export function AppFooter() {
       }}
     >
       <span>
-        <strong style={{ color: 'var(--text)' }}>AdaVaults</strong> · open source, runs on Cardano
+        <strong style={{ color: 'var(--text)' }}>AdaVaults</strong> · open source, runs on Cardano ·{' '}
+        <a
+          href="https://adavaults.com"
+          style={{ color: 'var(--text-muted)', textDecoration: 'underline', textUnderlineOffset: 2 }}
+        >
+          adavaults.com
+        </a>
       </span>
 
       <span>

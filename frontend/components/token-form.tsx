@@ -77,7 +77,7 @@ export function TokenForm() {
                 label={<FieldLabel hint="Shown on the dashboard, the token card and the claim page. Stored off-chain — the chain only knows the policy and the supply.">Token name</FieldLabel>}
                 rules={[{ required: true, min: 3 }]}
               >
-              <Input placeholder="Pool Blox" maxLength={64} />
+              <Input placeholder="Reward token" maxLength={64} />
             </Form.Item>
           </Col>
           <Col xs={24} sm={10}>
@@ -86,7 +86,7 @@ export function TokenForm() {
               label={<FieldLabel hint="1–9 characters, letters and digits, starts with a letter. It becomes the on-chain asset name, so it cannot change after minting.">Ticker</FieldLabel>}
               rules={[{ required: true, message: 'Ticker is required' }]}
             >
-              <Input placeholder="BLOX" maxLength={9} />
+              <Input placeholder="TKN" maxLength={9} />
             </Form.Item>
           </Col>
         </Row>

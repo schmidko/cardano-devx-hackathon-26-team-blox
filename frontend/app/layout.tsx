@@ -7,9 +7,19 @@ import 'antd/dist/reset.css';
 import './globals.css';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://adavaults.com'),
   title: 'AdaVaults',
   description:
     'Self-serve claim campaigns on Cardano: claim a reward by proving — in the transaction itself — that you delegate, hold, or are on the list.',
+  alternates: { canonical: '/' },
+  openGraph: {
+    type: 'website',
+    url: 'https://adavaults.com',
+    siteName: 'AdaVaults',
+    title: 'AdaVaults',
+    description:
+      'Reward vaults that pay people who prove they delegate — in the claim transaction itself.',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
