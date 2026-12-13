@@ -26,7 +26,7 @@ export async function POST(request: Request) {
         name?: string;
         minAmount?: string;
       };
-      reward?: { kind: string; policy?: string; name?: string };
+      reward?: { kind: string; policy?: string; name?: string; decimals?: number };
       minHolderAda?: string;
       payer?: { changeAddress?: string; utxos?: unknown[] };
     };
@@ -75,6 +75,7 @@ export async function POST(request: Request) {
       startsAt: body.startsAt,
       endsAt: body.endsAt,
       condition,
+      rewardDecimals: body.reward?.decimals ?? 0,
       minHolderAda: body.minHolderAda,
       payer: { changeAddress: body.payer.changeAddress, utxos: body.payer.utxos },
     });

@@ -25,6 +25,8 @@ export interface CampaignRecord {
   condition: string;
   /** `lovelace` or `policyId + assetName`. */
   rewardUnit: string;
+  /** Display decimals of the reward token; `0` for ADA and unknown tokens. */
+  rewardDecimals?: number;
   creator: string;
   createdAt: string;
 }
@@ -36,10 +38,15 @@ CREATE TABLE IF NOT EXISTS campaigns (
   name        TEXT NOT NULL,
   condition   TEXT NOT NULL,
   reward_unit TEXT NOT NULL,
+  reward_decimals INTEGER NOT NULL DEFAULT 0,
   creator     TEXT NOT NULL,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (environment, address)
 );
+
+-- Added after the first deployment: the reward token's decimals are not part of
+-- the on-chain datum, so the directory remembers them for display.
+ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS reward_decimals INTEGER NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS whitelists (
   environment TEXT NOT NULL,
@@ -89,10 +96,18 @@ export async function upsertCampaign(record: CampaignRecord): Promise<void> {
     // DO UPDATE would let a later build overwrite an existing row — which is what
     // happens when the same seed UTxO is still visible to the indexer and two
     // builds derive the same address.
-    `INSERT INTO campaigns (environment, address, name, condition, reward_unit, creator)
-     VALUES ($1, $2, $3, $4, $5, $6)
+    `INSERT INTO campaigns (environment, address, name, condition, reward_unit, reward_decimals, creator)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
      ON CONFLICT (environment, address) DO NOTHING`,
-    [environment(), record.address, record.name, record.condition, record.rewardUnit, record.creator],
+    [
+      environment(),
+      record.address,
+      record.name,
+      record.condition,
+      record.rewardUnit,
+      record.rewardDecimals ?? 0,
+      record.creator,
+    ],
   );
 }
 
@@ -103,10 +118,11 @@ export async function listCampaigns(): Promise<CampaignRecord[]> {
     name: string;
     condition: string;
     reward_unit: string;
+    reward_decimals: number;
     creator: string;
     created_at: Date;
   }>(
-    `SELECT address, name, condition, reward_unit, creator, created_at
+    `SELECT address, name, condition, reward_unit, reward_decimals, creator, created_at
        FROM campaigns WHERE environment = $1
       ORDER BY created_at DESC`,
     [environment()],
@@ -126,9 +142,9 @@ export async function getCampaign(address: string): Promise<CampaignRecord | nul
   const client = await db();
   const result = await client.query<{
     address: string; name: string; condition: string; reward_unit: string;
-    creator: string; created_at: Date;
+    reward_decimals: number; creator: string; created_at: Date;
   }>(
-    `SELECT address, name, condition, reward_unit, creator, created_at
+    `SELECT address, name, condition, reward_unit, reward_decimals, creator, created_at
        FROM campaigns WHERE environment = $1 AND address = $2`,
     [environment(), address],
   );
@@ -140,6 +156,7 @@ export async function getCampaign(address: string): Promise<CampaignRecord | nul
         name: row.name,
         condition: row.condition,
         rewardUnit: row.reward_unit,
+        rewardDecimals: row.reward_decimals,
         creator: row.creator,
         createdAt: row.created_at.toISOString(),
       };

@@ -87,6 +87,8 @@ const TOKEN_VAULT_HEADROOM = 3_000_000n;
  */
 export interface WireCampaign {
   address: string;
+  /** Display decimals of the reward token, from the directory row. */
+  rewardDecimals?: number;
   unit: string;
   lovelace: string;
   /** Every non-lovelace asset in the vault, i.e. the remaining reward. */
@@ -329,6 +331,22 @@ export async function buildClaimTx(input: ClaimBuildInput): Promise<{ tx: string
     extraInputs = holding;
   }
 
+  // Refuse the cases the validator would reject anyway, but with a sentence a
+  // claimant can act on instead of "script evaluation failed".
+  if (action.kind === 'claim') {
+    const now = Date.now();
+    const claimed = campaign.datum.claimed.map((key) => key.toLowerCase());
+    if (campaign.datum.closed) throw new Error('This campaign is closed.');
+    if (now < Number(campaign.datum.startsAt)) throw new Error('This campaign has not started yet.');
+    if (now >= Number(campaign.datum.endsAt)) throw new Error('This campaign has ended.');
+    if (claimed.length >= campaign.datum.maxClaims) {
+      throw new Error('All claims of this campaign are paid out.');
+    }
+    if (claimed.includes(action.claimer.toLowerCase())) {
+      throw new Error('This wallet already claimed this campaign.');
+    }
+  }
+
   // A delegation certificate needs a registered stake credential. A fresh wallet
   // has none, so the registration is folded into the same certificate when the
   // account does not exist yet.
@@ -338,17 +356,29 @@ export async function buildClaimTx(input: ClaimBuildInput): Promise<{ tx: string
     if (registered === false) delegation = { ...delegation, register: true };
   }
 
-  const built = await contract.claimCampaign({
-    utxo: campaign.utxo,
-    datum: campaign.datum,
-    policyId: campaign.unit.slice(0, 56),
-    action,
-    payoutAddress: input.payoutAddress,
-    delegation,
-    signers: input.signers,
-    extraInputs: extraInputs as never[],
-    vaultReserve: input.vaultReserve,
-  });
+  let built;
+  try {
+    built = await contract.claimCampaign({
+      utxo: campaign.utxo,
+      datum: campaign.datum,
+      policyId: campaign.unit.slice(0, 56),
+      action,
+      payoutAddress: input.payoutAddress,
+      delegation,
+      signers: input.signers,
+      extraInputs: extraInputs as never[],
+      vaultReserve: input.vaultReserve,
+    });
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : String(cause);
+    // Everything else is our own bug and should stay verbatim.
+    if (/script evaluation failed|Error evaluated/i.test(message)) {
+      throw new Error(
+        'The campaign rejected this claim. The requirement is not met, or this wallet already claimed.',
+      );
+    }
+    throw cause;
+  }
 
   return { tx: built.tx, txHash: built.txHash };
 }
@@ -399,9 +429,12 @@ export interface CreateCampaignInput {
   /** Display name; the chain knows nothing about it. */
   name: string;
   /** What one claim pays: lovelace or exactly one native token. */
-  reward: { kind: 'lovelace' } | { kind: 'token'; policy: string; name: string };
+  reward: {
+    kind: 'lovelace' } | { kind: 'token'; policy: string; name: string; decimals?: number };
   perClaim: string;
   maxClaims: number;
+  /** Display decimals of the reward token, remembered for the directory. */
+  rewardDecimals?: number;
   startsAt: string;
   endsAt: string;
   /** Condition, with `poolId`/`drep` in hex as the validator stores them. */
@@ -524,6 +557,7 @@ export async function createCampaignTx(input: CreateCampaignInput): Promise<Crea
     condition: input.condition.kind,
     rewardUnit:
       reward.kind === 'lovelace' ? 'lovelace' : `${reward.policy}${reward.name}`,
+    rewardDecimals: input.rewardDecimals ?? 0,
     creator: paymentKey,
     createdAt: new Date().toISOString(),
   }).catch(() => undefined);

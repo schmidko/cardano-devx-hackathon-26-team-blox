@@ -201,6 +201,8 @@ const WRITE_NOT_WIRED =
 
 export interface WireCampaign {
   address: string;
+  /** Display decimals of the reward token, from the directory row. */
+  rewardDecimals?: number;
   unit: string;
   lovelace: string;
   assets?: Array<{ unit: string; quantity: string }>;
@@ -221,6 +223,8 @@ export interface WireCampaign {
       | { kind: 'open' };
     root: string;
     minHolderAda?: string;
+    /** Reward token display decimals, from the directory row. */
+    rewardDecimals?: number;
   };
 }
 
@@ -258,6 +262,9 @@ export function wireToCampaign(wire: WireCampaign, name?: string): Campaign {
           symbol: hexToText(datum.reward.name) || shorten(datum.reward.policy, 6, 4),
           policyId: datum.reward.policy,
           assetName: datum.reward.name,
+          // Only set when the directory knows it: a missing key renders as raw
+          // units, a wrong zero renders as raw units too — but compactly.
+          ...(wire.rewardDecimals !== undefined ? { decimals: wire.rewardDecimals } : {}),
         };
 
   return {
@@ -351,7 +358,14 @@ export const chainAdapter: CampaignAdapter = {
         // A token reward needs its unit; the token list carries policy + name.
         reward:
           draft.reward.unit === 'asset' && draft.reward.policyId !== undefined
-            ? { kind: 'token', policy: draft.reward.policyId, name: draft.reward.assetName ?? '' }
+            ? {
+                kind: 'token',
+                policy: draft.reward.policyId,
+                name: draft.reward.assetName ?? '',
+                // The datum cannot carry decimals; the directory remembers them
+                // so the claim page shows "1,000 TST" and not raw units.
+                decimals: draft.reward.decimals ?? 0,
+              }
             : { kind: 'lovelace' },
         perClaim: draft.reward.amount,
         maxClaims: draft.maxClaims,
