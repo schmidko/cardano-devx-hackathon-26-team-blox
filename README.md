@@ -230,8 +230,8 @@ twice is safe: campaigns whose name already exists are skipped.
 
 | Suite | What it covers |
 |---|---|
-| `on-chain` (50 checks) | every validator rule: window, cap, pause, per-condition eligibility, continuation value, NFT, payout, close/withdraw, Merkle edge cases |
-| `off-chain` (37 unit, 7 E2E) | datum and action encoding, Merkle tree, script derivation, env resolution; E2E creates, claims, closes and withdraws on a real devnet |
+| `on-chain` (58 checks) | every validator rule: window, cap, pause, per-condition eligibility, continuation value, NFT, payout, close/withdraw, Merkle edge cases |
+| `off-chain` (39 unit, 7 E2E) | datum and action encoding, Merkle tree, script derivation, env resolution; E2E creates, claims, closes and withdraws on a real devnet |
 | `frontend` (66) | domain maths, adapters, wallet detection, Postgres store contract |
 
 The devnet E2E tests skip when Yaci DevKit is absent, so `just test` stays green
@@ -257,9 +257,9 @@ blueprint/     CIP-57 blueprint produced by the on-chain build
 This repository started from `cardano-init` (first commit `967f449`) and had to
 keep the generated gift-card example building. Work done during the hackathon:
 
-- **On chain (new):** `campaign.ak` (vault + 8 claim rules + creator actions),
+- **On chain (new):** `campaign.ak` (vault + 9 claim rules + creator actions),
   `campaign_nft.ak` (one-shot identity policy), `lib/merkle.ak` (positional
-  proofs), 50 Aiken checks.
+  proofs), 58 Aiken checks.
 - **Off chain (new):** campaign datum/redeemer codecs, Merkle root and proof
   builders, script derivation, `CampaignContract` (create, claim, close,
   withdraw, update root), devnet E2E suite, settings CLI integration.
